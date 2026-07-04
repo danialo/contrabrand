@@ -86,7 +86,8 @@
 
     const warns = [];
     if (p.quality.tox >= 50) warns.push("OD risk — bodies bring heat");
-    if (p.trace >= 60) warns.push("highly traceable signature — raises deal conspicuousness");
+    if (p.trace >= 60) warns.push(`highly traceable signature (${p.trace.toFixed(0)}) — every deal is conspicuous`);
+    else if (p.trace >= 40) warns.push(`distinctive signature (${p.trace.toFixed(0)}) — batches can be linked`);
     if (p.cutFlag) warns.push("heavy cut — scandal risk");
     $("prodWarnings").innerHTML = warns.map(w => `<div class="warn">⚠ ${w}</div>`).join("");
   }
