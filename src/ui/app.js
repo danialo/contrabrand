@@ -15,6 +15,7 @@
     deal: { location: "Street Corner", buyer: "New Face", size: "Normal" },
     heat: { street: 0, evidence: 0, identity: 0 }, // stub totals — §4.7 consumes these later
     sales: [],
+    stock: 0, // units remaining in the current rolled batch
   };
   for (const ing in DATA.ingredients) state.amounts[ing] = 0;
   state.amounts["Spark Base"] = 40; // something on screen at load
@@ -81,8 +82,13 @@
         `<span class="bar"><i style="width:${(a ?? e)}%${k === "tox" ? ";background:#c05b5b" : ""}"></i></span></div>`;
     });
     $("stats").innerHTML = html;
+    const stockStr = actual
+      ? (state.stock > 0
+          ? `stock <b>${state.stock}u</b>`
+          : `<span class="warn">SOLD OUT — run a new batch</span>`)
+      : `batch ~${p.batchUnits}u`;
     $("costLine").innerHTML =
-      `unit cost <b>$${p.unitCost.toFixed(2)}</b> · yield ×${p.yieldMult.toFixed(2)} · traceability ${p.trace.toFixed(0)}`;
+      `unit cost <b>$${p.unitCost.toFixed(2)}</b> · ${stockStr} · yield ×${p.yieldMult.toFixed(2)} · traceability ${p.trace.toFixed(0)}`;
 
     const warns = [];
     if (p.quality.tox >= 50) warns.push("OD risk — bodies bring heat");
@@ -109,8 +115,8 @@
       div.innerHTML = `<h3>${segName}</h3><div class="fits">${fits}</div><div>${money}</div>` +
         r.warnings.map(w => `<div class="warn">⚠ ${w}</div>`).join("");
       const btn = document.createElement("button");
-      btn.textContent = `Sell batch to ${segName}`;
-      btn.disabled = !state.actual || !r.purityOk || r.estUnits <= 0;
+      btn.textContent = state.actual && state.stock <= 0 ? "Sold out" : `Sell batch to ${segName}`;
+      btn.disabled = !state.actual || !r.purityOk || r.estUnits <= 0 || state.stock <= 0;
       btn.addEventListener("click", () => sell(segName, r));
       div.append(btn);
       box.append(div);
@@ -172,7 +178,9 @@
       `<div style="margin-top:6px">` +
       res.consequences.map(c =>
         `<div class="${c.startsWith("-") ? "warn" : c.startsWith("+") ? "good" : "dim"}">${c}</div>`).join("") +
-      `</div><div class="warn" style="margin-top:4px">${heatStr}</div>`;
+      `</div><div class="warn" style="margin-top:4px">${heatStr}</div>` +
+      `<div class="dim" style="margin-top:2px">stock remaining: ${state.stock}u` +
+      (state.stock <= 0 ? ` — <span class="warn">batch gone, cook another</span>` : "") + `</div>`;
   }
 
   function renderSalesHistory() {
@@ -182,7 +190,7 @@
       const tr = document.createElement("tr");
       tr.innerHTML = `<td>${s.brand}</td><td>${s.segment}</td><td class="dim">${s.deal}</td>` +
         `<td>${s.exposure}</td><td class="${s.bad ? "warn" : "good"}">${s.outcome}</td>` +
-        `<td>${s.moved}u</td><td>$${s.revenue}</td><td class="dim">${s.heat}</td>`;
+        `<td>${s.moved}</td><td>$${s.revenue}</td><td class="dim">${s.heat}</td>`;
       tbody.append(tr);
     });
   }
@@ -231,6 +239,7 @@
     const actual = SIM.computeProduct(currentRecipe(), true);
     if (!actual) return;
     state.actual = actual;
+    state.stock = actual.batchUnits; // a fresh batch replaces whatever was left
     $("logBatch").disabled = false;
     $("flavor").textContent = "";
     refresh(true);
@@ -243,11 +252,12 @@
 
     // §4.6: the deal is a choice, then a roll — not a free action.
     const res = SIM.resolveDeal(product,
-      { price: evalResult.price, estUnits: evalResult.estUnits },
+      { price: evalResult.price, estUnits: evalResult.estUnits, stock: state.stock },
       state.deal,
       { fame: brandFame(brand), loyalty: DATA.segments[segName].loyalty });
 
     // consequences land
+    state.stock = Math.max(0, state.stock - res.moved - res.unitsLost);
     state.heat.street += res.heatDelta.street;
     state.heat.evidence += res.heatDelta.evidence;
     state.heat.identity += res.heatDelta.identity;
@@ -266,7 +276,8 @@
       exposure: res.risks.exposure.toFixed(0),
       outcome: res.outcome,
       bad: res.heatDelta.street + res.heatDelta.evidence + res.heatDelta.identity > 0,
-      moved: res.moved, revenue: res.revenue,
+      moved: res.unitsLost > 0 ? `${res.moved}u (−${res.unitsLost} lost)` : `${res.moved}u`,
+      revenue: res.revenue,
       heat: `+${res.heatDelta.street}/+${res.heatDelta.evidence}/+${res.heatDelta.identity}`,
     });
 

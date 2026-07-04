@@ -151,6 +151,52 @@ describe("wholesale bulk (dump now, give up price control)", () => {
   });
 });
 
+describe("batch inventory: deals consume finite stock (playtest finding: seized ≠ gone)", () => {
+  const CLEAN = () => 0.99;
+  const HOT = choice("Street Corner", "Desperate Stranger", "Bulk");
+
+  it("a batch has finite units, and cutting stretches it", () => {
+    const straight = computeProduct(recipe({ "Spark Base": 100 }), false)!;
+    const cut = computeProduct(recipe({ "Spark Base": 70, "Chalk Dust": 30 }, "Rushed", 60, 30, 30), false)!;
+    expect(straight.batchUnits).toBeGreaterThan(0);
+    expect(cut.batchUnits).toBeGreaterThan(straight.batchUnits);
+  });
+
+  it("moved units are capped by remaining stock", () => {
+    const r = resolveDeal(PLAIN, { ...OFFER, stock: 5 }, choice("Club Bathroom", "Regular", "Bulk"), { rng: CLEAN });
+    expect(r.moved).toBe(5);
+  });
+
+  it("seizure destroys the units brought to the deal", () => {
+    const rolls = [0.99, 0.0, 0.99, 0.0]; // no sting → interrupted → not spooked → seized
+    let i = 0;
+    const r = resolveDeal(BRANDED, { ...OFFER, stock: 40 }, HOT, { fame: 10, rng: () => rolls[i++] ?? 0.99 });
+    expect(r.outcome).toBe("Product Seized");
+    expect(r.moved).toBe(0);
+    expect(r.unitsLost).toBeGreaterThan(0);
+    expect(r.unitsLost).toBeLessThanOrEqual(40);
+  });
+
+  it("a spooked buyer moves partial units; the rest returns to stock (nothing destroyed)", () => {
+    const rolls = [0.99, 0.0, 0.0]; // no sting → interrupted → spooked
+    let i = 0;
+    const r = resolveDeal(PLAIN, { ...OFFER, stock: 40 }, HOT, { rng: () => rolls[i++] ?? 0.99 });
+    expect(r.outcome).toBe("Buyer Spooked");
+    expect(r.moved).toBeGreaterThan(0);
+    expect(r.moved).toBeLessThan(40);
+    expect(r.unitsLost).toBe(0);
+  });
+
+  it("an interrupted deal loses nothing — you walked with the product", () => {
+    const rolls = [0.99, 0.0, 0.99, 0.99]; // interrupted, not spooked, not seized
+    let i = 0;
+    const r = resolveDeal(PLAIN, { ...OFFER, stock: 40 }, HOT, { rng: () => rolls[i++] ?? 0.99 });
+    expect(r.outcome).toBe("Deal Interrupted");
+    expect(r.moved).toBe(0);
+    expect(r.unitsLost).toBe(0);
+  });
+});
+
 describe("selling must stay tempting (anti-punitive check)", () => {
   it("a sane deal (Regular buyer, Normal size) resolves clean most of the time", () => {
     const risks = dealRisks(PLAIN, choice("Club Bathroom", "Regular", "Normal"));

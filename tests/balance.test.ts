@@ -110,7 +110,7 @@ describe("A3: toxicity soft cliff (risk_fit is a sigmoid, not a slope)", () => {
   const tox45: Product = {
     effects: [50, 25, 0, 0],
     quality: { pot: 60, pur: 70, smooth: 50, stab: 50, addict: 30, tox: 45 },
-    trace: 30, yieldMult: 1, unitCost: 5, band: 0, cutFlag: false,
+    trace: 30, yieldMult: 1, batchUnits: 60, unitCost: 5, band: 0, cutFlag: false,
   };
 
   it("toxicity 45: hard no for Connoisseurs, acceptable for Grinders, ignored by Desperate", () => {

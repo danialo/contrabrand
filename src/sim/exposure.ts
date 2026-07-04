@@ -127,6 +127,8 @@ export interface DealResult {
   outcome: DealOutcome;
   risks: DealRisks;
   moved: number;
+  /** units destroyed (seized/compromised) — gone forever, unlike unsold stock */
+  unitsLost: number;
   revenue: number;
   marginPct: number;
   heatDelta: HeatDelta;
@@ -142,7 +144,7 @@ const NO_HEAT: HeatDelta = { street: 0, evidence: 0, identity: 0 };
  */
 export function resolveDeal(
   product: Product,
-  offer: { price: number; estUnits: number },
+  offer: { price: number; estUnits: number; stock?: number },
   choice: DealChoice,
   opts: { fame?: number; skill?: number; loyalty?: number; rng?: () => number } = {},
 ): DealResult {
@@ -156,7 +158,9 @@ export function resolveDeal(
   const connectedBuyer = choice.size === "Bulk" && loyalty >= 0.7;
   if (connectedBuyer) risks.pIdentify = Math.min(0.6, risks.pIdentify * 1.3);
 
-  const fullUnits = Math.max(1, Math.round(offer.estUnits * size.unitsMult * loc.volumeMult));
+  // What you BRING to the deal: demand-shaped, capped by what's left of the batch.
+  const demandUnits = Math.max(1, Math.round(offer.estUnits * size.unitsMult * loc.volumeMult));
+  const brought = Math.max(0, Math.min(demandUnits, offer.stock ?? Infinity));
   const unitPrice = offer.price * loc.priceMult * size.priceMult * (connectedBuyer ? 0.9 : 1);
   const sale = (units: number) => ({
     moved: units,
@@ -170,49 +174,49 @@ export function resolveDeal(
         : "- wholesale discount — you gave up price control to move weight"]
     : choice.size === "Small" ? ["+ retail premium on a small handoff"] : [];
 
-  const mk = (outcome: DealOutcome, units: number, heatDelta: HeatDelta,
+  const mk = (outcome: DealOutcome, units: number, unitsLost: number, heatDelta: HeatDelta,
               read: string[], consequences: string[]): DealResult =>
-    ({ outcome, risks, ...sale(units), heatDelta, read,
+    ({ outcome, risks, ...sale(units), unitsLost, heatDelta, read,
        consequences: units > 0 ? [...consequences, ...wholesaleNote] : consequences });
 
   if (rng() < risks.pSting) {
-    return mk("Sting Attempt", 0, { street: 2, evidence: 2, identity: 2 },
+    return mk("Sting Attempt", 0, brought, { street: 2, evidence: 2, identity: 2 },
       [`The buyer was wearing a wire. You walked into it at the ${choice.location.toLowerCase()}.`],
-      ["- deal dead, product compromised", "+ heavy evidence created", "+ your face is in a file now"]);
+      [`- ${brought}u compromised — gone`, "+ heavy evidence created", "+ your face is in a file now"]);
   }
 
   if (rng() < risks.pInterrupt) {
     if (rng() < 0.55) {
-      return mk("Buyer Spooked", Math.round(fullUnits * 0.3), { street: 1, evidence: 0, identity: 0 },
+      return mk("Buyer Spooked", Math.round(brought * 0.3), 0, { street: 1, evidence: 0, identity: 0 },
         [`${choice.buyer} got twitchy mid-handoff. Some product moved before they bolted.`],
-        ["- most of the batch unsold", "- buyer trust dropped", "+ small local suspicion, no evidence"]);
+        ["- most of the handoff unsold (back in stock)", "- buyer trust dropped", "+ small local suspicion, no evidence"]);
     }
     const seized = rng() < risks.pEvidence;
     if (seized) {
-      return mk("Product Seized", 0, { street: 1, evidence: 2, identity: 0 },
+      return mk("Product Seized", 0, brought, { street: 1, evidence: 2, identity: 0 },
         [`The handoff got stopped at the ${choice.location.toLowerCase()} — and the package walked away in an evidence bag.`],
-        ["- sale failed, product lost", "+ street heat", "+ branded product now links batches (signature)"]);
+        [`- sale failed, ${brought}u lost`, "+ street heat", "+ branded product now links batches (signature)"]);
     }
-    return mk("Deal Interrupted", 0, { street: 1, evidence: 0, identity: 0 },
-      [`Security turned the corner at the wrong moment. Deal dead, but you walked clean.`],
-      ["- sale failed", "+ minor local suspicion"]);
+    return mk("Deal Interrupted", 0, 0, { street: 1, evidence: 0, identity: 0 },
+      [`Security turned the corner at the wrong moment. Deal dead, but you walked with the product.`],
+      ["- sale failed (stock intact)", "+ minor local suspicion"]);
   }
 
   if (rng() < risks.pIdentify) {
-    const s = sale(fullUnits);
-    return mk("Dealer Identified", fullUnits, { street: 0, evidence: 0, identity: 2 },
+    const s = sale(brought);
+    return mk("Dealer Identified", brought, 0, { street: 0, evidence: 0, identity: 2 },
       [`Sale went through — $${s.revenue}. But ${choice.buyer.toLowerCase()} can put a name to your face now.`,
        loc.blurb],
       ["+ full revenue", "- someone can flip on you later", "+ identity exposure"]);
   }
 
-  const s = sale(fullUnits);
+  const s = sale(brought);
   if (risks.exposure > 35) {
-    return mk("Clean but Tense", fullUnits, NO_HEAT,
-      [`Moved ${fullUnits}u for $${s.revenue}. Too many eyes at the ${choice.location.toLowerCase()} — sloppier than it needed to be.`],
+    return mk("Clean but Tense", brought, 0, NO_HEAT,
+      [`Moved ${brought}u for $${s.revenue}. Too many eyes at the ${choice.location.toLowerCase()} — sloppier than it needed to be.`],
       ["+ full revenue", "· no heat created — this time"]);
   }
-  return mk("Clean Sale", fullUnits, NO_HEAT,
-    [`Moved ${fullUnits}u for $${s.revenue}. Nobody looked twice. ${loc.blurb}.`],
+  return mk("Clean Sale", brought, 0, NO_HEAT,
+    [`Moved ${brought}u for $${s.revenue}. Nobody looked twice. ${loc.blurb}.`],
     ["+ full revenue", "· no heat created"]);
 }

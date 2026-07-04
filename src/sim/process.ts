@@ -19,11 +19,16 @@ export interface Product {
   quality: Record<QualityKey, number>;
   trace: number;
   yieldMult: number;
+  /** finite batch size — deals consume this; when it's gone, you cook again */
+  batchUnits: number;
   unitCost: number;
   /** expected ± band shown in the notebook (sigma · 1.6) */
   band: number;
   cutFlag: boolean;
 }
+
+/** Units a ×1.0-yield batch produces. Cutting stretches it; that's the greed lever. */
+export const BASE_BATCH_UNITS = 60;
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
@@ -80,6 +85,7 @@ export function computeProduct(recipe: Recipe, noise: boolean): Product | null {
     quality: q,
     trace: clamp(b.trace, 0, 100),
     yieldMult,
+    batchUnits: Math.round(BASE_BATCH_UNITS * yieldMult),
     unitCost: Math.round(unitCost * 100) / 100,
     band: mode.sigma * 1.6,
     cutFlag: cut > 0.25,
