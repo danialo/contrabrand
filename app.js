@@ -106,8 +106,10 @@
     box.innerHTML = "";
     if (!product) return;
     const curBrand = $("brandName").value || state.genName || "";
+    const drift = driftInfo();
+    const repMult = drift ? drift.mult : 1;
     for (const segName in DATA.segments) {
-      const rep = SIM.brandRep(state.brands, curBrand, segName);
+      const rep = SIM.brandRep(state.brands, curBrand, segName) * repMult;
       const r = SIM.evalSegment(product, segName, state.market, rep);
       const div = document.createElement("div");
       div.className = "seg";
@@ -162,6 +164,36 @@
 
   function brandFame(brand) {
     return SIM.brandFame(state.brands, brand);
+  }
+
+  // §2.5 drift: where does the current recipe sit relative to the brand it's named after?
+  function driftInfo() {
+    const brand = $("brandName").value || state.genName;
+    if (!brand) return null;
+    const anchor = SIM.brandAnchor(state.brands, brand);
+    if (!anchor) return null; // new name — no anchor yet, first sale sets it
+    const d = SIM.driftDistance(currentRecipe(), anchor);
+    return {
+      brand, d,
+      mult: SIM.repMultiplier(d),
+      lineage: SIM.lineageName(brand, currentRecipe(), anchor),
+      anchorSig: SIM.signatureKey(anchor),
+    };
+  }
+
+  function renderDrift() {
+    const info = driftInfo();
+    const el = $("driftLine");
+    if (!info) { el.innerHTML = ""; return; }
+    if (info.d < 0.10) {
+      el.innerHTML = `<span class="good">on-recipe for “${info.brand}” — full brand equity</span>`;
+    } else if (info.d < 0.30) {
+      el.innerHTML = `<span class="warn">drifted ${info.d.toFixed(2)} from “${info.brand}” — ` +
+        `sells as “${info.lineage}” (60% brand premium, weaker evidence link)</span>`;
+    } else {
+      el.innerHTML = `<span class="warn">too far from “${info.brand}” (${info.d.toFixed(2)}) — ` +
+        `selling under this name will damage it</span>`;
+    }
   }
 
   function renderDealHint() {
@@ -266,6 +298,7 @@
     renderProduct(expected, state.actual);
     renderSegments(state.actual || expected);
     renderDealHint();
+    renderDrift();
   }
 
   $("brandName").addEventListener("input", () => { $("brandName").dataset.auto = "0"; refresh(true); });
@@ -369,17 +402,22 @@
     // consequences land (§4.7: the deltas get consumed)
     state.stock = Math.max(0, state.stock - res.moved - res.unitsLost);
     state.cash += res.revenue;
+    // §2.5 meets §4.7: family variants share the brand's case file at reduced link
+    // strength; a genuinely different product starts its own (weaker) chain.
+    const drift = driftInfo();
+    const inFamily = drift && drift.d < 0.30;
     SIM.applyDeal(state.heatState, segName, res.heatDelta, {
       completed: res.moved > 0,
-      signature: SIM.signatureKey(currentRecipe()),
+      signature: inFamily ? drift.anchorSig : SIM.signatureKey(currentRecipe()),
       fame: brandFame(brand),
       trace: product.trace, // distinctive product → seizures link harder
+      linkScale: inFamily ? Math.max(0.4, 1 - drift.d * 2) : 1,
     });
 
     if (res.moved > 0) {
       SIM.recordSale(state.market, segName, res.moved, product.effects); // floods THIS profile
       const brandEvents = SIM.recordBrandSale(state.brands, brand, segName, {
-        signature: SIM.signatureKey(currentRecipe()),
+        recipe: currentRecipe(),
         size: state.deal.size,
         moved: res.moved,
       });
