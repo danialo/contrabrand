@@ -1,13 +1,13 @@
 # PURITY — Design Doc (v0.9)
 
-> **STATUS: M2 Market Memory complete** (`src/ui/index.html`) — brand reputation +
-> per-profile saturation + **recipe drift & lineage (§2.5)** all live. A brand is a name
-> anchored to a recipe with tolerance bands: on-recipe = full equity; drift < 0.30 =
-> named family variant ("Gutter Halo", 60% premium, half-rate rep growth, *reduced but
-> real* evidence linking); beyond = self-counterfeit. **The central engine is closed:
-> the same consistency that builds the brand builds the case — and drift is the graded
-> dial between them.** Playable question: *does managing a product family (flagship +
-> variants) feel like running a real product line?*
+> **STATUS: systems vertical slice complete** — the full thesis chain is implemented and
+> under 87 invariants: *recipe invention → product identity → market fit → brand memory →
+> exposure → investigation → product drift → strategic adaptation.* The player faces the
+> exact painful choice the design was built around: **keep the brand (it prints money),
+> mutate it (market flooded / cops linking), or burn it (the family file is too hot).**
+> Now in feature-complete core playtest. Pass: *"I know why this is happening, and I'm
+> making hard choices."* Fail: *"I'm just managing too many counters."* Next build:
+> **M2.5 Clarity Pass** (§7), then M3.
 
 *Working title. A production-first drug-manufacturing simulation.*
 
@@ -931,7 +931,22 @@ was fun. We do the opposite.
   pressure model driven by process, not a generic wanted meter.
 - **Milestone 2 — The market.** Full segment/district demand, saturation, novelty decay,
   brand reputation, drift & lineage (§2.5).
+- **Milestone 2.5 — Clarity Pass.** *(Not polish. Clarity.)* The engine is now complex
+  enough that the UI must teach the player what the sim knows. Scope, refined by the
+  feature-complete playtest's friction findings:
+  1. **Product Family panel** (highest value) — the lineage tree with per-segment rep,
+     evidence links, saturation, inherited-equity %, per variant
+  2. Case-file panel by family/signature
+  3. Market memory panel
+  4. "Why this price?" breakdown · 5. "Why this exposure?" breakdown
+  6. Better post-sale narrative summaries
+  Pass condition for the core: *"I know why this is happening, and I'm making hard
+  choices."* Fail: *"I'm just managing too many counters."*
 - **Milestone 3 — Space & risk.** Lab build-out, equipment/staff hooks (§3.7), hazards.
+  **Framing rule:** M3 attaches *physical constraints to the existing engine* — equipment
+  → process variance, cleanliness → purity/events, staff → attention/throughput, site →
+  exposure & raid consequences. It must make existing decisions more *embodied*, never
+  add a parallel management game.
 - **Later — Empire.** Delegation, rivals, territory — only if the core has earned it.
 
 ### Milestone 0 as a balance sandbox
