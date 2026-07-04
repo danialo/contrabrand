@@ -195,7 +195,7 @@ export function resolveDeal(
         ? "- wholesale discount, steeper for a connected buyer — and they know you now"
         : "- wholesale discount — you gave up price control to move weight"]
     : choice.size === "Small" ? ["+ retail premium on a small handoff"] : [];
-  if (stockLimited) wholesaleNote.push(`· stock-limited — the deal wanted ${demandUnits}u, you had ${brought}u`);
+  if (stockLimited) wholesaleNote.push(`· short handoff — deal capacity ${demandUnits}u, you had ${brought}u`);
 
   const mk = (outcome: DealOutcome, units: number, unitsLost: number, heatDelta: HeatDelta,
               read: string[], consequences: string[]): DealResult =>
