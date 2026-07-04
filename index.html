@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PURITY — Milestone 0 balance sandbox</title>
+<style>
+  /* Aggressively ugly on purpose. The question is the loop, not the paint. */
+  * { box-sizing: border-box; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  body { margin: 0; background: #14151a; color: #d6d6d6; font-size: 13px; }
+  h1 { font-size: 15px; margin: 8px 12px; color: #e8c66a; }
+  h1 small { color: #777; font-weight: normal; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #8fa3c7; margin: 4px 0 8px; }
+  #cols { display: flex; gap: 10px; padding: 0 10px; align-items: flex-start; }
+  .panel { background: #1d1f26; border: 1px solid #2e313c; border-radius: 6px; padding: 10px; }
+  #left { width: 300px; }
+  #center { width: 340px; }
+  #right { flex: 1; }
+  .row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+  .row label { width: 108px; color: #aaa; }
+  .row input[type=range] { flex: 1; }
+  .row .val { width: 34px; text-align: right; color: #e8c66a; }
+  .modes label { margin-right: 10px; color: #ccc; }
+  .bar { height: 8px; background: #2a2d38; border-radius: 3px; overflow: hidden; flex: 1; }
+  .bar i { display: block; height: 100%; background: #5b8dd9; }
+  .statrow { display: flex; gap: 6px; align-items: center; margin: 2px 0; }
+  .statrow span.k { width: 88px; color: #999; }
+  .statrow span.n { width: 60px; text-align: right; }
+  .exp { color: #777; }
+  .actual { color: #7ed07e; }
+  .warn { color: #e07a5f; }
+  .good { color: #7ed07e; }
+  .seg { border: 1px solid #2e313c; border-radius: 5px; padding: 8px; margin-bottom: 8px; background: #22242c; }
+  .seg h3 { margin: 0 0 4px; font-size: 13px; color: #d9b25f; }
+  .seg .fits { color: #8fa3c7; font-size: 12px; }
+  .seg button { margin-top: 4px; }
+  #productCard { border: 1px dashed #4a4f60; border-radius: 5px; padding: 8px; margin-top: 6px; background: #191b21; }
+  #genName { font-size: 16px; color: #f0e6c8; }
+  #brandName { background: #14151a; color: #f0e6c8; border: 1px solid #3a3f4e; padding: 3px 6px; width: 150px; }
+  button { background: #33405c; color: #dfe6f3; border: 1px solid #4a5a7d; border-radius: 4px;
+           padding: 4px 10px; cursor: pointer; }
+  button:hover { background: #40507a; }
+  button:disabled { opacity: 0.35; cursor: default; }
+  #actions { padding: 10px 12px; display: flex; gap: 10px; align-items: center; }
+  #flavor { color: #b8a45f; margin-left: 8px; font-style: italic; }
+  table { border-collapse: collapse; width: 100%; margin-top: 6px; font-size: 12px; }
+  th, td { border: 1px solid #2e313c; padding: 3px 6px; text-align: left; }
+  th { color: #8fa3c7; background: #1a1c22; }
+  #notebookWrap { padding: 0 10px 20px; }
+  .dim { color: #666; }
+  .archline { color: #b48ead; }
+</style>
+</head>
+<body>
+  <h1>PURITY <small>— Milestone 0: is inventing a drug fun? (DESIGN.md §7)</small></h1>
+
+  <div id="cols">
+    <div id="left" class="panel">
+      <h2>Recipe</h2>
+      <div id="ingredients"></div>
+      <h2 style="margin-top:12px">Process (§3)</h2>
+      <div class="modes" id="modes"></div>
+      <div id="knobs"></div>
+    </div>
+
+    <div id="center" class="panel">
+      <h2>Emergent product</h2>
+      <div id="productCard">
+        <div id="genName" class="dim">— set a recipe —</div>
+        <div class="row" style="margin-top:4px">
+          <span class="dim">brand:</span>
+          <input id="brandName" placeholder="(accept or edit)">
+          <button id="reroll" title="regenerate name">&#8635;</button>
+        </div>
+        <div id="streetRead" class="dim"></div>
+        <div id="archRead" class="archline"></div>
+        <div id="stats"></div>
+        <div id="costLine"></div>
+        <div id="prodWarnings"></div>
+      </div>
+    </div>
+
+    <div id="right" class="panel">
+      <h2>Segments (§2.4 — a drug for someone, somewhere)</h2>
+      <div id="segments"></div>
+    </div>
+  </div>
+
+  <div id="actions">
+    <button id="runBatch">&#9889; Run Batch</button>
+    <button id="logBatch" disabled>&#128211; Log to Notebook</button>
+    <button id="shiftTrend">&#127744; Shift Market Trend</button>
+    <span id="flavor"></span>
+  </div>
+
+  <div id="notebookWrap">
+    <h2>Lab Notebook (§5 — the real progression artifact)</h2>
+    <table id="notebook">
+      <thead><tr>
+        <th>Brand</th><th>Generated</th><th>Recipe</th><th>Process</th>
+        <th>Expected</th><th>Actual</th><th>Archetype</th><th>Best segment</th><th></th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- sim.bundle.js is generated from src/sim/ (npm run build:sim) — the same tested core -->
+  <script src="sim.bundle.js"></script>
+  <script>const { DATA, SIM, NAMES } = PURITY;</script>
+  <script src="app.js"></script>
+</body>
+</html>
