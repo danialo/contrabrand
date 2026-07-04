@@ -1,13 +1,15 @@
 # PURITY — Design Doc (v0.9)
 
-> **STATUS: systems vertical slice complete** — the full thesis chain is implemented and
-> under 87 invariants: *recipe invention → product identity → market fit → brand memory →
-> exposure → investigation → product drift → strategic adaptation.* The player faces the
-> exact painful choice the design was built around: **keep the brand (it prints money),
-> mutate it (market flooded / cops linking), or burn it (the family file is too hot).**
-> Now in feature-complete core playtest. Pass: *"I know why this is happening, and I'm
-> making hard choices."* Fail: *"I'm just managing too many counters."* Next build:
-> **M2.5 Clarity Pass** (§7), then M3.
+> **STATUS (pickup point): vertical slice + M2.5a done · next build is M2.5b.**
+> Thesis chain implemented under 94 invariants: *invent → identity → market fit → brand
+> memory → exposure → investigation → drift → adaptation.* M2.5a killed the playtest
+> exploits (deals cost time, rep is volume-fair, glutted markets refuse — see
+> `PLAYTEST-M2.md` for before/after).
+> **Resume with M2.5b — clarity panels** (scope in §7 + `PLAYTEST-M2.md` L-findings):
+> family/case-file panel first, price & exposure breakdowns, identity attribution, market
+> memory, plus the **S5 decision** — tier 4 is unreachable in practice; adopt the §4.7.5
+> warrant clock or lower the threshold (~70). Then M3 under its framing rule.
+> Re-run `npx tsx scripts/halo-arc.ts` after any sim change; `npm test` guards the rest.
 
 *Working title. A production-first drug-manufacturing simulation.*
 
