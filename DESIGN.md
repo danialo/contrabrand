@@ -851,7 +851,7 @@ are `[stimulant, euphoria, psychedelic, sedative]`, −100..100.
 
 | Ingredient | Role | cost | avail | legalHeat | trace | effect [stim,eup,psy,sed] | pot | pur | smooth | stab | addict | tox |
 |-----------|------|-----:|------:|----------:|------:|---------------------------|----:|----:|-------:|-----:|-------:|----:|
-| Spark Base | base | 3 | 85 | 3 | 4 | [ +50, +20, 0, −10 ] | +35 | −15 | −10 | −5 | +20 | +8 |
+| Spark Base | base | 3 | 85 | 3 | 2 | [ +50, +20, 0, −10 ] | +35 | −15 | −10 | −5 | +20 | +8 |
 | Velvet Binder | binder | 6 | 60 | 1 | 2 | [ 0, 0, 0, +10 ] | 0 | +20 | +25 | +20 | −5 | −6 |
 | Glass Bloom | base | 15 | 25 | 6 | 9 | [ +15, +45, +5, 0 ] | +40 | +15 | +10 | −10 | +10 | +2 |
 | Grave Salt | base | 2 | 70 | 4 | 3 | [ −20, +10, 0, +50 ] | +25 | −5 | −15 | 0 | +15 | +12 |
