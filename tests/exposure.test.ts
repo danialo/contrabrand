@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  computeProduct, dealRisks, resolveDeal,
+  computeProduct, dealRisks, previewDeal, resolveDeal,
   type DealChoice, type Product, type Recipe,
 } from "../src/sim";
 
@@ -193,6 +193,16 @@ describe("batch inventory: deals consume finite stock (playtest finding: seized 
     expect(r.moved).toBeGreaterThan(0);
     expect(r.moved).toBeLessThan(40);
     expect(r.unitsLost).toBe(0);
+  });
+
+  it("previewDeal matches what a clean sale actually moves (UI shows the truth)", () => {
+    const offer = { ...OFFER, stock: 10 };
+    const c = choice("Club Bathroom", "Regular", "Normal");
+    const pv = previewDeal(PLAIN, offer, c);
+    const r = resolveDeal(PLAIN, offer, c, { rng: CLEAN });
+    expect(pv.stockLimited).toBe(true); // demand ~30u vs stock 10
+    expect(r.moved).toBe(pv.brought);
+    expect(r.revenue).toBe(Math.round(pv.brought * pv.unitPrice));
   });
 
   it("an interrupted deal loses nothing — you walked with the product", () => {

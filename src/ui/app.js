@@ -113,7 +113,15 @@
       const money = r.purityOk
         ? `sell <b>$${r.price.toFixed(2)}</b>/u · margin <b class="${r.marginPct > 0 ? "good" : "warn"}">${r.marginPct}%</b> · est ${r.estUnits}u → ~$${r.revenue}`
         : `<span class="warn">no sale</span>`;
-      div.innerHTML = `<h3>${segName}</h3><div class="fits">${fits}</div><div>${money}</div>` +
+      let dealLine = "";
+      if (r.purityOk && state.actual && state.stock > 0) {
+        const pv = SIM.previewDeal(product,
+          { price: r.price, estUnits: r.estUnits, stock: state.stock },
+          state.deal, { loyalty: DATA.segments[segName].loyalty });
+        dealLine = `<div class="dim">this deal (${state.deal.size}): ~${pv.brought}u @ $${pv.unitPrice.toFixed(2)}/u` +
+          (pv.stockLimited ? ` <span class="warn">(stock-limited, wanted ${pv.demandUnits}u)</span>` : "") + `</div>`;
+      }
+      div.innerHTML = `<h3>${segName}</h3><div class="fits">${fits}</div><div>${money}</div>` + dealLine +
         r.warnings.map(w => `<div class="warn">⚠ ${w}</div>`).join("");
       const btn = document.createElement("button");
       btn.textContent = state.actual && state.stock <= 0 ? "Sold out" : `Sell batch to ${segName}`;
@@ -133,7 +141,7 @@
       sel.append(opt);
     }
     sel.value = state.deal[key];
-    sel.addEventListener("change", () => { state.deal[key] = sel.value; renderDealHint(); });
+    sel.addEventListener("change", () => { state.deal[key] = sel.value; refresh(true); });
   }
   fillDealSelect("dealLocation", DATA.locations, "location");
   fillDealSelect("dealBuyer", DATA.buyers, "buyer");

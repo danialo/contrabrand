@@ -16,7 +16,7 @@ import { ARCHETYPES, archetypeRead } from "./archetypes";
 import { computeProduct } from "./process";
 import { evalSegment, newMarket, recordSale, shiftTrend } from "./market";
 import { generateName, slangLine, streetRead } from "./naming";
-import { BUYERS, DEAL_SIZES, LOCATIONS, dealRisks, resolveDeal } from "./exposure";
+import { BUYERS, DEAL_SIZES, LOCATIONS, dealRisks, previewDeal, resolveDeal } from "./exposure";
 
 // --- Compatibility shims for the vanilla sandbox UI (src/ui/app.js).
 // The UI predates the TS extraction and consumes DATA/SIM/NAMES globals;
@@ -27,6 +27,6 @@ export const DATA = {
 };
 export const SIM = {
   QKEYS, computeProduct, evalSegment, archetypeRead, streetRead,
-  newMarket, recordSale, shiftTrend, dealRisks, resolveDeal,
+  newMarket, recordSale, shiftTrend, dealRisks, previewDeal, resolveDeal,
 };
 export const NAMES = { generate: generateName, slang: slangLine };

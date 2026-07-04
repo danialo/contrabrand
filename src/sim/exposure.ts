@@ -123,6 +123,29 @@ export function dealRisks(product: Product, choice: DealChoice, fame = 0, skill 
   };
 }
 
+export interface DealPreview {
+  demandUnits: number;   // what this tier wants to move at this venue
+  brought: number;       // what you can actually bring (stock-capped)
+  unitPrice: number;     // tier/venue-adjusted price per unit
+  stockLimited: boolean;
+}
+
+/** Deterministic deal projection — shown in the UI before committing, used by resolveDeal. */
+export function previewDeal(
+  product: Product,
+  offer: { price: number; estUnits: number; stock?: number },
+  choice: DealChoice,
+  opts: { loyalty?: number } = {},
+): DealPreview {
+  const loc = LOCATIONS[choice.location];
+  const size = DEAL_SIZES[choice.size];
+  const connectedBuyer = choice.size === "Bulk" && (opts.loyalty ?? 0) >= 0.7;
+  const demandUnits = Math.max(1, Math.round(offer.estUnits * size.unitsMult * loc.volumeMult));
+  const brought = Math.max(0, Math.min(demandUnits, offer.stock ?? Infinity));
+  const unitPrice = offer.price * loc.priceMult * size.priceMult * (connectedBuyer ? 0.9 : 1);
+  return { demandUnits, brought, unitPrice, stockLimited: brought < demandUnits };
+}
+
 export interface DealResult {
   outcome: DealOutcome;
   risks: DealRisks;
@@ -159,9 +182,7 @@ export function resolveDeal(
   if (connectedBuyer) risks.pIdentify = Math.min(0.6, risks.pIdentify * 1.3);
 
   // What you BRING to the deal: demand-shaped, capped by what's left of the batch.
-  const demandUnits = Math.max(1, Math.round(offer.estUnits * size.unitsMult * loc.volumeMult));
-  const brought = Math.max(0, Math.min(demandUnits, offer.stock ?? Infinity));
-  const unitPrice = offer.price * loc.priceMult * size.priceMult * (connectedBuyer ? 0.9 : 1);
+  const { demandUnits, brought, unitPrice, stockLimited } = previewDeal(product, offer, choice, { loyalty });
   const sale = (units: number) => ({
     moved: units,
     revenue: Math.round(units * unitPrice),
@@ -173,6 +194,7 @@ export function resolveDeal(
         ? "- wholesale discount, steeper for a connected buyer — and they know you now"
         : "- wholesale discount — you gave up price control to move weight"]
     : choice.size === "Small" ? ["+ retail premium on a small handoff"] : [];
+  if (stockLimited) wholesaleNote.push(`· stock-limited — the deal wanted ${demandUnits}u, you had ${brought}u`);
 
   const mk = (outcome: DealOutcome, units: number, unitsLost: number, heatDelta: HeatDelta,
               read: string[], consequences: string[]): DealResult =>
