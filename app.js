@@ -372,6 +372,7 @@
       completed: res.moved > 0,
       signature: SIM.signatureKey(currentRecipe()),
       fame: brandFame(brand),
+      trace: product.trace, // distinctive product → seizures link harder
     });
 
     if (res.moved > 0) {

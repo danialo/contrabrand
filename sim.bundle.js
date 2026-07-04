@@ -685,15 +685,16 @@ var PURITY = (() => {
     return Object.entries(r).filter(([, v]) => v > 0.02).map(([k, v]) => `${k}:${Math.round(v * 10)}`).sort().join("|") + `|${recipe.mode}`;
   }
   function applyDeal(heat, segName, delta, opts) {
-    const { completed, signature, fame = 0 } = opts;
+    const { completed, signature, fame = 0, trace = 50 } = opts;
     heat.street[segName] = clamp4(
       (heat.street[segName] ?? 0) + (completed ? 0.5 : 0) + delta.street * 3,
       0,
       100
     );
     if (delta.evidence > 0) {
+      const linkRate = 0.2 + 0.6 * (trace / 100);
       const linked = heat.seizuresBySignature[signature] ?? 0;
-      heat.evidence = clamp4(heat.evidence + delta.evidence * 4 * (1 + 0.5 * linked), 0, 100);
+      heat.evidence = clamp4(heat.evidence + delta.evidence * 4 * (1 + linkRate * linked), 0, 100);
       heat.seizuresBySignature[signature] = linked + 1;
     }
     heat.identity = clamp4(
