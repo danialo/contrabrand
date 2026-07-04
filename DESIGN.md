@@ -598,9 +598,14 @@ Archetype {
   satire_surface: string
 }
 
-// normalize FIRST — effects are −100..100, quality is 0..100; without this the effect
-// axis silently dominates despite the 70/30 weighting.
-effect_distance    = normalized_euclidean(drug.effects, archetype.effect_anchor)
+// Effect similarity is DIRECTION-primary: family identity is "what kind of drug is
+// this" (the vector's direction); strength is a variant trait, not a different family.
+// A weak psychedelic is still a psychedelic. (Playtest finding: pure euclidean let the
+// mild central anchor swallow anything diluted — 10% binder flipped a clear Fizzlewhip
+// into Silkline.)
+direction_dist     = (1 − cosine(drug.effects, archetype.effect_anchor)) / 2
+magnitude_dist     = normalized_euclidean(drug.effects, archetype.effect_anchor)
+effect_distance    = 0.65 · direction_dist + 0.35 · magnitude_dist
 quality_distance   = normalized_euclidean(drug.quality, archetype.quality_anchor)
 archetype_distance = 0.70 · effect_distance + 0.30 · quality_distance
 ```

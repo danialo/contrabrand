@@ -40,7 +40,7 @@ var PURITY = (() => {
     blend: () => blend,
     computeProduct: () => computeProduct,
     conspicuousness: () => conspicuousness,
-    cosine: () => cosine,
+    cosine: () => cosine2,
     dealRisks: () => dealRisks,
     evalSegment: () => evalSegment,
     generateName: () => generateName,
@@ -192,13 +192,28 @@ var PURITY = (() => {
     });
     return Math.sqrt(s / a.length);
   }
+  function cosine(a, b) {
+    let dot = 0, ma = 0, mb = 0;
+    a.forEach((x, i) => {
+      dot += x * b[i];
+      ma += x * x;
+      mb += b[i] * b[i];
+    });
+    if (ma === 0 || mb === 0) return 0;
+    return dot / Math.sqrt(ma * mb);
+  }
+  function effectDistance(effects, anchor) {
+    const direction = (1 - cosine(effects, anchor)) / 2;
+    const magnitude = normEuclid(effects, anchor, 200);
+    return 0.65 * direction + 0.35 * magnitude;
+  }
   function archetypeRead(product) {
     const q = product.quality;
     const qVec = [q.pot, q.pur, q.smooth, q.stab, q.addict, q.tox];
     let best = "", bestD = Infinity;
     for (const name in ARCHETYPES) {
       const a = ARCHETYPES[name];
-      const d = 0.7 * normEuclid(product.effects, a.effect, 200) + 0.3 * normEuclid(qVec, a.quality, 100);
+      const d = 0.7 * effectDistance(product.effects, a.effect) + 0.3 * normEuclid(qVec, a.quality, 100);
       if (d < bestD) {
         bestD = d;
         best = name;
@@ -299,7 +314,7 @@ var PURITY = (() => {
   // src/sim/market.ts
   var BASE_VALUE = 26;
   var clamp2 = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
-  function cosine(a, b) {
+  function cosine2(a, b) {
     let dot = 0, ma = 0, mb = 0;
     a.forEach((x, i) => {
       dot += x * b[i];
@@ -323,7 +338,7 @@ var PURITY = (() => {
     const pref = market.preferred[segName];
     const q = product.quality;
     const warnings = [];
-    const effectFit = Math.max(0, cosine(product.effects, pref));
+    const effectFit = Math.max(0, cosine2(product.effects, pref));
     let qualityFit = 0;
     for (const k in seg.weights) {
       qualityFit += (seg.weights[k] ?? 0) * (q[k] / 100);

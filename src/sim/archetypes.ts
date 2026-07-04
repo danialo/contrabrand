@@ -27,6 +27,28 @@ function normEuclid(a: readonly number[], b: readonly number[], range: number): 
   return Math.sqrt(s / a.length);
 }
 
+function cosine(a: readonly number[], b: readonly number[]): number {
+  let dot = 0, ma = 0, mb = 0;
+  a.forEach((x, i) => { dot += x * b[i]; ma += x * x; mb += b[i] * b[i]; });
+  if (ma === 0 || mb === 0) return 0;
+  return dot / Math.sqrt(ma * mb);
+}
+
+/**
+ * Effect similarity is DIRECTION-primary, magnitude-secondary. Family identity is
+ * "what kind of drug is this" (the direction of the effect vector); strength is a
+ * variant trait, not a different family — a weak psychedelic is still a psychedelic.
+ * Pure euclidean broke here: blends can't reach the anchors' magnitudes (weighted
+ * averages compress toward the origin), so the mild central anchor (Silkline)
+ * swallowed everything diluted. Found in playtest: 10% Velvet Binder flipped a
+ * clear Fizzlewhip into Silkline.
+ */
+function effectDistance(effects: readonly number[], anchor: readonly number[]): number {
+  const direction = (1 - cosine(effects, anchor)) / 2; // 0..1
+  const magnitude = normEuclid(effects, anchor, 200);
+  return 0.65 * direction + 0.35 * magnitude;
+}
+
 export interface ArchetypeRead {
   nearest: string;
   dist: number;
@@ -39,7 +61,7 @@ export function archetypeRead(product: Product): ArchetypeRead {
   let best = "", bestD = Infinity;
   for (const name in ARCHETYPES) {
     const a = ARCHETYPES[name];
-    const d = 0.7 * normEuclid(product.effects, a.effect, 200) +
+    const d = 0.7 * effectDistance(product.effects, a.effect) +
               0.3 * normEuclid(qVec, a.quality, 100);
     if (d < bestD) { bestD = d; best = name; }
   }

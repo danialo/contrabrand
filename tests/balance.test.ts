@@ -144,6 +144,28 @@ describe("A4: archetype recognition legibility (anchors classify, they don't pre
   }
 });
 
+describe("archetype recognition is direction-primary (playtest regression)", () => {
+  // Found in playtest: a Neon-dominant psychedelic ("Sporesink") read Fizzlewhip-ish,
+  // but adding just 10 Velvet Binder flipped it to Silkline — the binder diluted the
+  // effect vector toward the origin and polished quality toward Silkline's clean anchor.
+  // Family identity must follow the DIRECTION of the effect vector, not its strength.
+  const SPORESINK = recipe({ "Neon Spores": 100, "Glass Bloom": 10, "Grave Salt": 18 }, "Standard", 50, 100, 0);
+  const WITH_BINDER = recipe({ "Neon Spores": 100, "Glass Bloom": 10, "Grave Salt": 18, "Velvet Binder": 10 }, "Standard", 50, 100, 0);
+
+  it("a Neon-dominant psychedelic classifies as Fizzlewhip", () => {
+    expect(archetypeRead(product(SPORESINK)).nearest).toBe("Fizzlewhip");
+  });
+
+  it("a splash of binder does NOT flip the family (weaker variant, same drug)", () => {
+    expect(archetypeRead(product(WITH_BINDER)).nearest).toBe("Fizzlewhip");
+  });
+
+  it("a genuinely binder-dominant clean product still reads Silkline", () => {
+    const silk = recipe({ "Velvet Binder": 60, "Glass Bloom": 40 }, "Attended", 40, 85, 0);
+    expect(archetypeRead(product(silk)).nearest).toBe("Silkline");
+  });
+});
+
 describe("process moves the product meaningfully (Milestone-0 ship gate)", () => {
   it("same ingredients, dirty-rushed vs clean-attended repositions across segments", () => {
     const base = { "Spark Base": 55, "Velvet Binder": 45 };
