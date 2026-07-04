@@ -307,7 +307,9 @@ var PURITY = (() => {
       quality: q,
       trace: clamp(b.trace, 0, 100),
       yieldMult,
-      batchUnits: Math.round(BASE_BATCH_UNITS * yieldMult),
+      batchUnits: Math.round(
+        Object.values(recipe.amounts).reduce((a, b2) => a + b2, 0) / 100 * BASE_BATCH_UNITS * yieldMult
+      ),
       unitCost: Math.round(unitCost * 100) / 100,
       band: mode.sigma * 1.6,
       cutFlag: cut > 0.25
@@ -355,7 +357,7 @@ var PURITY = (() => {
     if (novelty < 0.7) warnings.push("market flooded with this profile");
     const core = purityOk ? effectFit * qualityFit * riskFit * novelty : 0;
     const priceMult = 1.6 - seg.elasticity;
-    const price = purityOk ? BASE_VALUE * priceMult * (0.55 + 0.9 * effectFit * qualityFit * riskFit) * (0.6 + q.pot / 125) : 0;
+    const price = purityOk ? BASE_VALUE * priceMult * (0.55 + 0.9 * effectFit * qualityFit * riskFit) * (0.6 + q.pot / 125) * (0.6 + 0.4 * novelty) : 0;
     const estUnits = Math.round(seg.appetite * core);
     const margin = price > 0 ? (price - product.unitCost) / price : 0;
     return {

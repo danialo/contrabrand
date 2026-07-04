@@ -15,7 +15,8 @@
     deal: { location: "Street Corner", buyer: "New Face", size: "Normal" },
     heat: { street: 0, evidence: 0, identity: 0 }, // stub totals — §4.7 consumes these later
     sales: [],
-    stock: 0, // units remaining in the current rolled batch
+    stock: 0,   // units remaining in the current rolled batch
+    cash: 1500, // the bankroll — cooking SPENDS, selling earns; a seized batch is sunk cost
   };
   for (const ing in DATA.ingredients) state.amounts[ing] = 0;
   state.amounts["Spark Base"] = 40; // something on screen at load
@@ -86,7 +87,7 @@
       ? (state.stock > 0
           ? `stock <b>${state.stock}u</b>`
           : `<span class="warn">SOLD OUT — run a new batch</span>`)
-      : `batch ~${p.batchUnits}u`;
+      : `batch ~${p.batchUnits}u (~$${Math.round(p.unitCost * p.batchUnits).toLocaleString()} to cook)`;
     $("costLine").innerHTML =
       `unit cost <b>$${p.unitCost.toFixed(2)}</b> · ${stockStr} · yield ×${p.yieldMult.toFixed(2)} · traceability ${p.trace.toFixed(0)}`;
 
@@ -161,6 +162,9 @@
     const h = state.heat;
     $("heatStub").textContent =
       `heat Δ so far — street ${h.street} · evidence ${h.evidence} · identity ${h.identity}`;
+    $("wallet").innerHTML =
+      `&#128176; $${state.cash.toLocaleString()} &nbsp; &#128230; ` +
+      (state.actual ? `${state.stock}u in stock` : `no batch cooked`);
   }
 
   function renderSaleResult(res, brand, segName) {
@@ -236,13 +240,22 @@
   });
 
   $("runBatch").addEventListener("click", () => {
+    const preview = SIM.computeProduct(currentRecipe(), false);
+    if (!preview) return;
+    const cookCost = Math.round(preview.unitCost * preview.batchUnits);
+    if (cookCost > state.cash) {
+      $("flavor").textContent =
+        `Can't afford this cook — $${cookCost.toLocaleString()} needed, $${state.cash.toLocaleString()} on hand. Shrink the batch or cheapen the recipe.`;
+      return;
+    }
     const actual = SIM.computeProduct(currentRecipe(), true);
-    if (!actual) return;
+    state.cash -= cookCost;
     state.actual = actual;
     state.stock = actual.batchUnits; // a fresh batch replaces whatever was left
     $("logBatch").disabled = false;
-    $("flavor").textContent = "";
+    $("flavor").textContent = `Cooked ${actual.batchUnits}u for $${cookCost.toLocaleString()}.`;
     refresh(true);
+    renderHeat();
   });
 
   function sell(segName, evalResult) {
@@ -258,6 +271,7 @@
 
     // consequences land
     state.stock = Math.max(0, state.stock - res.moved - res.unitsLost);
+    state.cash += res.revenue;
     state.heat.street += res.heatDelta.street;
     state.heat.evidence += res.heatDelta.evidence;
     state.heat.identity += res.heatDelta.identity;
