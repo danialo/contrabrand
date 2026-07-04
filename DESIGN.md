@@ -1,8 +1,10 @@
 # PURITY — Design Doc (v0.8)
 
-> **STATUS: Milestone 0 sandbox live** (`src/ui/index.html`) — ship gate provisionally
-> passed. Sim core extracted to `src/sim/` (TypeScript, engine-agnostic); A3 checks run as
-> a real test suite (`npm test`). Next build phase: hardening done → Milestone 1.
+> **STATUS: Milestone 1 (minimal) live** (`src/ui/index.html`) — selling is no longer a
+> free action. §4.6 deal-level exposure implemented at the minimal scope (3 locations ×
+> 3 buyer reads × 3 deal sizes → weighted outcomes, heat *deltas* only). §4.7 stays
+> stubbed until the M1 playable question is answered: *does selling a great batch create
+> an interesting risk choice?*
 
 *Working title. A production-first drug-manufacturing simulation.*
 

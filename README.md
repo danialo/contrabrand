@@ -18,8 +18,9 @@ src/sim/             simulation core — pure TypeScript, engine-agnostic, no DO
   process.ts         §3 knobs, modes, variance → Product
   market.ts          §2.4 segment_fit chain, saturation, trends
   naming.ts          §2.6 generated street names + slang
-src/ui/              Milestone-0 sandbox (vanilla JS, deliberately ugly)
-tests/               Appendix A3 as behavioral invariants
+  exposure.ts        §4.6 deal-level exposure (M1): locations, buyer reads, resolveDeal
+src/ui/              sandbox UI (vanilla JS, deliberately ugly)
+tests/               A3 balance + §4.6 exposure invariants (39 tests)
 ```
 
 ## Run it
@@ -46,5 +47,15 @@ push it Uptown?"* — dead if they say *"I just pick the highest margin row."*
   If `npm test` breaks after a tuning pass, a *design claim* broke — that's the point.
 - The UI consumes the sim only through the bundle; the sim never touches the DOM.
 - Milestone order (DESIGN.md §7): M0 invention loop ✅ → hardening ✅ → M1 selling gets
-  risky (§4.6 exposure) → M2 market memory/brand → M3 lab/space/crew. §4.7 heat stays
-  stubbed until M1 exists.
+  risky (§4.6 exposure, minimal) ✅ → M2 market memory/brand → M3 lab/space/crew. §4.7
+  heat model stays stubbed; exposure emits heat *deltas* it will later consume.
+
+## The Milestone-1 playable question
+
+> Does selling a great batch create an interesting risk choice?
+
+Selling now goes through a deal: pick **where** (Street Corner / Club Bathroom / Private
+Loft), **who** (Regular / New Face / Desperate Stranger), and **how much** (Small / Normal /
+Bulk). Every venue upside has a shadow — fast money risks interruption, the quiet loft
+knows your face, bulk moves weight but makes evidence. Outcomes land on a post-sale result
+card; heat deltas accumulate as stub counters for §4.7.
