@@ -24,9 +24,12 @@ var PURITY = (() => {
     ARCHETYPES: () => ARCHETYPES,
     BASE: () => BASE,
     BASE_VALUE: () => BASE_VALUE,
+    BUYERS: () => BUYERS,
     DATA: () => DATA,
+    DEAL_SIZES: () => DEAL_SIZES,
     EFFECT_AXES: () => EFFECT_AXES,
     INGREDIENTS: () => INGREDIENTS,
+    LOCATIONS: () => LOCATIONS,
     MODES: () => MODES,
     NAMES: () => NAMES,
     QKEYS: () => QKEYS,
@@ -36,12 +39,15 @@ var PURITY = (() => {
     archetypeRead: () => archetypeRead,
     blend: () => blend,
     computeProduct: () => computeProduct,
+    conspicuousness: () => conspicuousness,
     cosine: () => cosine,
+    dealRisks: () => dealRisks,
     evalSegment: () => evalSegment,
     generateName: () => generateName,
     newMarket: () => newMarket,
     ratios: () => ratios,
     recordSale: () => recordSale,
+    resolveDeal: () => resolveDeal,
     shiftTrend: () => shiftTrend,
     slangLine: () => slangLine,
     streetRead: () => streetRead
@@ -422,9 +428,176 @@ var PURITY = (() => {
     return `${adj.join(" ")} ${noun}`.trim();
   }
 
+  // src/sim/exposure.ts
+  var LOCATIONS = {
+    "Street Corner": {
+      visibility: 30,
+      interruptW: 1.5,
+      identifyW: 0.6,
+      evidenceW: 0.9,
+      volumeMult: 1.3,
+      priceMult: 0.95,
+      blurb: "fast money, sloppy handoffs"
+    },
+    "Club Bathroom": {
+      visibility: 22,
+      interruptW: 1.1,
+      identifyW: 1,
+      evidenceW: 1,
+      volumeMult: 1,
+      priceMult: 1.1,
+      blurb: "brand spreads here, but security lurks"
+    },
+    "Private Loft": {
+      visibility: 8,
+      interruptW: 0.5,
+      identifyW: 1.6,
+      evidenceW: 1.1,
+      volumeMult: 0.7,
+      priceMult: 1.25,
+      blurb: "quiet handoff \u2014 but they know your face"
+    }
+  };
+  var BUYERS = {
+    "Regular": { risk: 2, trust: 14, volatility: 0.8, blurb: "knows the drill" },
+    "New Face": { risk: 12, trust: 4, volatility: 1, blurb: "unknown quantity" },
+    "Desperate Stranger": { risk: 20, trust: 0, volatility: 1.5, blurb: "twitchy, needs it now" }
+  };
+  var DEAL_SIZES = {
+    "Small": { exposure: 0, unitsMult: 0.5, evidenceMult: 0.6 },
+    "Normal": { exposure: 8, unitsMult: 1, evidenceMult: 1 },
+    "Bulk": { exposure: 18, unitsMult: 2.2, evidenceMult: 1.8 }
+  };
+  var clamp3 = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+  function conspicuousness(product, fame) {
+    return product.trace * 0.25 + (product.cutFlag ? 5 : 0) + (product.quality.tox >= 50 ? 5 : 0) + fame;
+  }
+  function dealRisks(product, choice, fame = 0, skill = 12) {
+    const loc = LOCATIONS[choice.location];
+    const buyer = BUYERS[choice.buyer];
+    const size = DEAL_SIZES[choice.size];
+    const conspic = conspicuousness(product, fame);
+    const exposure = clamp3(
+      loc.visibility + buyer.risk + size.exposure + conspic - skill - buyer.trust,
+      0,
+      100
+    );
+    const interruptScore = exposure * loc.interruptW * buyer.volatility;
+    const identifyScore = (conspic * 2 + (18 - buyer.trust) + exposure * 0.4) * loc.identifyW;
+    const evidenceScore = (conspic + exposure * 0.5) * loc.evidenceW * size.evidenceMult;
+    return {
+      exposure,
+      conspicuousness: Math.round(conspic * 10) / 10,
+      pInterrupt: Math.min(0.75, interruptScore / 280),
+      pIdentify: Math.min(0.6, Math.max(0, identifyScore) / 400),
+      pEvidence: Math.min(0.5, evidenceScore / 350),
+      pSting: exposure > 90 ? (exposure - 90) / 60 : 0
+    };
+  }
+  var NO_HEAT = { street: 0, evidence: 0, identity: 0 };
+  function resolveDeal(product, offer, choice, opts = {}) {
+    const { fame = 0, skill = 12, rng = Math.random } = opts;
+    const loc = LOCATIONS[choice.location];
+    const size = DEAL_SIZES[choice.size];
+    const risks = dealRisks(product, choice, fame, skill);
+    const fullUnits = Math.max(1, Math.round(offer.estUnits * size.unitsMult * loc.volumeMult));
+    const unitPrice = offer.price * loc.priceMult;
+    const sale = (units) => ({
+      moved: units,
+      revenue: Math.round(units * unitPrice),
+      marginPct: unitPrice > 0 ? Math.round((unitPrice - product.unitCost) / unitPrice * 100) : 0
+    });
+    const mk = (outcome, units, heatDelta, read, consequences) => ({ outcome, risks, ...sale(units), heatDelta, read, consequences });
+    if (rng() < risks.pSting) {
+      return mk(
+        "Sting Attempt",
+        0,
+        { street: 2, evidence: 2, identity: 2 },
+        [`The buyer was wearing a wire. You walked into it at the ${choice.location.toLowerCase()}.`],
+        ["- deal dead, product compromised", "+ heavy evidence created", "+ your face is in a file now"]
+      );
+    }
+    if (rng() < risks.pInterrupt) {
+      if (rng() < 0.55) {
+        return mk(
+          "Buyer Spooked",
+          Math.round(fullUnits * 0.3),
+          { street: 1, evidence: 0, identity: 0 },
+          [`${choice.buyer} got twitchy mid-handoff. Some product moved before they bolted.`],
+          ["- most of the batch unsold", "- buyer trust dropped", "+ small local suspicion, no evidence"]
+        );
+      }
+      const seized = rng() < risks.pEvidence;
+      if (seized) {
+        return mk(
+          "Product Seized",
+          0,
+          { street: 1, evidence: 2, identity: 0 },
+          [`The handoff got stopped at the ${choice.location.toLowerCase()} \u2014 and the package walked away in an evidence bag.`],
+          ["- sale failed, product lost", "+ street heat", "+ branded product now links batches (signature)"]
+        );
+      }
+      return mk(
+        "Deal Interrupted",
+        0,
+        { street: 1, evidence: 0, identity: 0 },
+        [`Security turned the corner at the wrong moment. Deal dead, but you walked clean.`],
+        ["- sale failed", "+ minor local suspicion"]
+      );
+    }
+    if (rng() < risks.pIdentify) {
+      const s2 = sale(fullUnits);
+      return mk(
+        "Dealer Identified",
+        fullUnits,
+        { street: 0, evidence: 0, identity: 2 },
+        [
+          `Sale went through \u2014 $${s2.revenue}. But ${choice.buyer.toLowerCase()} can put a name to your face now.`,
+          loc.blurb
+        ],
+        ["+ full revenue", "- someone can flip on you later", "+ identity exposure"]
+      );
+    }
+    const s = sale(fullUnits);
+    if (risks.exposure > 35) {
+      return mk(
+        "Clean but Tense",
+        fullUnits,
+        NO_HEAT,
+        [`Moved ${fullUnits}u for $${s.revenue}. Too many eyes at the ${choice.location.toLowerCase()} \u2014 sloppier than it needed to be.`],
+        ["+ full revenue", "\xB7 no heat created \u2014 this time"]
+      );
+    }
+    return mk(
+      "Clean Sale",
+      fullUnits,
+      NO_HEAT,
+      [`Moved ${fullUnits}u for $${s.revenue}. Nobody looked twice. ${loc.blurb}.`],
+      ["+ full revenue", "\xB7 no heat created"]
+    );
+  }
+
   // src/sim/index.ts
-  var DATA = { ingredients: INGREDIENTS, segments: SEGMENTS, archetypes: ARCHETYPES };
-  var SIM = { QKEYS, computeProduct, evalSegment, archetypeRead, streetRead, newMarket, recordSale, shiftTrend };
+  var DATA = {
+    ingredients: INGREDIENTS,
+    segments: SEGMENTS,
+    archetypes: ARCHETYPES,
+    locations: LOCATIONS,
+    buyers: BUYERS,
+    dealSizes: DEAL_SIZES
+  };
+  var SIM = {
+    QKEYS,
+    computeProduct,
+    evalSegment,
+    archetypeRead,
+    streetRead,
+    newMarket,
+    recordSale,
+    shiftTrend,
+    dealRisks,
+    resolveDeal
+  };
   var NAMES = { generate: generateName, slang: slangLine };
   return __toCommonJS(index_exports);
 })();

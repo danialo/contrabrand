@@ -11,7 +11,10 @@
     actual: null,          // last rolled batch (null until Run Batch)
     genName: null,
     notebook: [],
-    saleCounts: {},        // `${brand}|${segment}` → n, feeds slang stub
+    saleCounts: {},        // `${brand}|${segment}` → n, feeds slang stub + fame
+    deal: { location: "Street Corner", buyer: "New Face", size: "Normal" },
+    heat: { street: 0, evidence: 0, identity: 0 }, // stub totals — §4.7 consumes these later
+    sales: [],
   };
   for (const ing in DATA.ingredients) state.amounts[ing] = 0;
   state.amounts["Spark Base"] = 40; // something on screen at load
@@ -83,7 +86,7 @@
 
     const warns = [];
     if (p.quality.tox >= 50) warns.push("OD risk — bodies bring heat");
-    if (p.trace >= 60) warns.push("highly traceable signature (Milestone 1)");
+    if (p.trace >= 60) warns.push("highly traceable signature — raises deal conspicuousness");
     if (p.cutFlag) warns.push("heavy cut — scandal risk");
     $("prodWarnings").innerHTML = warns.map(w => `<div class="warn">⚠ ${w}</div>`).join("");
   }
@@ -111,6 +114,76 @@
       div.append(btn);
       box.append(div);
     }
+  }
+
+  // ---------- deal setup (§4.6) ----------
+  function fillDealSelect(id, options, key) {
+    const sel = $(id);
+    for (const name in options) {
+      const opt = document.createElement("option");
+      opt.value = name; opt.textContent = name;
+      sel.append(opt);
+    }
+    sel.value = state.deal[key];
+    sel.addEventListener("change", () => { state.deal[key] = sel.value; renderDealHint(); });
+  }
+  fillDealSelect("dealLocation", DATA.locations, "location");
+  fillDealSelect("dealBuyer", DATA.buyers, "buyer");
+  fillDealSelect("dealSize", DATA.dealSizes, "size");
+
+  function brandFame(brand) {
+    let total = 0;
+    for (const k in state.saleCounts) if (k.startsWith(brand + "|")) total += state.saleCounts[k];
+    return Math.min(12, total * 2);
+  }
+
+  function renderDealHint() {
+    const p = state.actual || SIM.computeProduct(currentRecipe(), false);
+    if (!p) { $("dealHint").textContent = ""; return; }
+    const loc = DATA.locations[state.deal.location];
+    const buyer = DATA.buyers[state.deal.buyer];
+    const brand = $("brandName").value || state.genName || "";
+    const risks = SIM.dealRisks(p, state.deal, brandFame(brand));
+    $("dealHint").innerHTML =
+      `${loc.blurb} · buyer: ${buyer.blurb} · ` +
+      `exposure <b class="${risks.exposure > 50 ? "warn" : "good"}">${risks.exposure.toFixed(0)}</b>` +
+      ` (conspicuousness ${risks.conspicuousness})`;
+  }
+
+  function renderHeat() {
+    const h = state.heat;
+    $("heatStub").textContent =
+      `heat Δ so far — street ${h.street} · evidence ${h.evidence} · identity ${h.identity}`;
+  }
+
+  function renderSaleResult(res, brand, segName) {
+    $("saleResultWrap").style.display = "block";
+    const heat = res.heatDelta;
+    const heatStr = (heat.street || heat.evidence || heat.identity)
+      ? `heat Δ: street +${heat.street} · evidence +${heat.evidence} · identity +${heat.identity}`
+      : "no heat created";
+    $("saleResult").innerHTML =
+      `<h2>Sale Result: “${brand}” → ${segName}</h2>` +
+      `<div><b>${res.outcome}</b> · exposure ${res.risks.exposure.toFixed(0)} · ` +
+      `moved ${res.moved}u · revenue <b>$${res.revenue}</b>` +
+      (res.moved > 0 ? ` · margin ${res.marginPct}%` : "") + `</div>` +
+      res.read.map(l => `<div class="dim" style="margin-top:4px">${l}</div>`).join("") +
+      `<div style="margin-top:6px">` +
+      res.consequences.map(c =>
+        `<div class="${c.startsWith("-") ? "warn" : c.startsWith("+") ? "good" : "dim"}">${c}</div>`).join("") +
+      `</div><div class="warn" style="margin-top:4px">${heatStr}</div>`;
+  }
+
+  function renderSalesHistory() {
+    const tbody = $("salesHistory").querySelector("tbody");
+    tbody.innerHTML = "";
+    state.sales.forEach(s => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${s.brand}</td><td>${s.segment}</td><td class="dim">${s.deal}</td>` +
+        `<td>${s.exposure}</td><td class="${s.bad ? "warn" : "good"}">${s.outcome}</td>` +
+        `<td>${s.moved}u</td><td>$${s.revenue}</td><td class="dim">${s.heat}</td>`;
+      tbody.append(tr);
+    });
   }
 
   // ---------- actions ----------
@@ -141,6 +214,7 @@
     }
     renderProduct(expected, state.actual);
     renderSegments(state.actual || expected);
+    renderDealHint();
   }
 
   $("brandName").addEventListener("input", () => ($("brandName").dataset.auto = "0"));
@@ -162,13 +236,42 @@
   });
 
   function sell(segName, evalResult) {
-    SIM.recordSale(state.market, segName);
     const brand = $("brandName").value || state.genName;
-    const key = brand + "|" + segName;
-    state.saleCounts[key] = (state.saleCounts[key] || 0) + 1;
-    const line = NAMES.slang(brand, segName, state.saleCounts[key]);
-    $("flavor").textContent = line ||
-      `Sold ~${evalResult.estUnits}u of “${brand}” to ${segName} for ~$${evalResult.revenue}.`;
+    const product = state.actual;
+    if (!product) return;
+
+    // §4.6: the deal is a choice, then a roll — not a free action.
+    const res = SIM.resolveDeal(product,
+      { price: evalResult.price, estUnits: evalResult.estUnits },
+      state.deal, { fame: brandFame(brand) });
+
+    // consequences land
+    state.heat.street += res.heatDelta.street;
+    state.heat.evidence += res.heatDelta.evidence;
+    state.heat.identity += res.heatDelta.identity;
+
+    if (res.moved > 0) {
+      SIM.recordSale(state.market, segName); // only moved product floods the market
+      const key = brand + "|" + segName;
+      state.saleCounts[key] = (state.saleCounts[key] || 0) + 1;
+      const line = NAMES.slang(brand, segName, state.saleCounts[key]);
+      if (line) res.read.push(line);
+    }
+
+    state.sales.unshift({
+      brand, segment: segName,
+      deal: `${state.deal.location} / ${state.deal.buyer} / ${state.deal.size}`,
+      exposure: res.risks.exposure.toFixed(0),
+      outcome: res.outcome,
+      bad: res.heatDelta.street + res.heatDelta.evidence + res.heatDelta.identity > 0,
+      moved: res.moved, revenue: res.revenue,
+      heat: `+${res.heatDelta.street}/+${res.heatDelta.evidence}/+${res.heatDelta.identity}`,
+    });
+
+    renderSaleResult(res, brand, segName);
+    renderSalesHistory();
+    renderHeat();
+    $("flavor").textContent = "";
     refresh(true);
   }
 
@@ -242,5 +345,6 @@
     refresh(false);
   }
 
+  renderHeat();
   refresh(false);
 })();

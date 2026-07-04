@@ -80,6 +80,13 @@
     </div>
 
     <div id="right" class="panel">
+      <h2>The Deal (§4.6 — a high-margin sale is not automatically a good sale)</h2>
+      <div id="dealSetup" class="row" style="gap:10px">
+        <label style="width:auto">where <select id="dealLocation"></select></label>
+        <label style="width:auto">who <select id="dealBuyer"></select></label>
+        <label style="width:auto">size <select id="dealSize"></select></label>
+      </div>
+      <div id="dealHint" class="dim" style="margin:4px 0 8px"></div>
       <h2>Segments (§2.4 — a drug for someone, somewhere)</h2>
       <div id="segments"></div>
     </div>
@@ -89,7 +96,23 @@
     <button id="runBatch">&#9889; Run Batch</button>
     <button id="logBatch" disabled>&#128211; Log to Notebook</button>
     <button id="shiftTrend">&#127744; Shift Market Trend</button>
+    <span id="heatStub" class="dim" title="deltas only — the §4.7 investigation model will consume these later"></span>
     <span id="flavor"></span>
+  </div>
+
+  <div id="saleResultWrap" style="padding:0 10px; display:none">
+    <div class="panel" id="saleResult" style="border-color:#5a4a2e"></div>
+  </div>
+
+  <div id="salesWrap" style="padding:0 10px 4px">
+    <h2>Sales history</h2>
+    <table id="salesHistory">
+      <thead><tr>
+        <th>Brand</th><th>Segment</th><th>Where / who / size</th><th>Exposure</th>
+        <th>Outcome</th><th>Moved</th><th>Revenue</th><th>Heat Δ (street/evid/id)</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
   </div>
 
   <div id="notebookWrap">
