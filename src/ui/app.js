@@ -243,7 +243,8 @@
     // §4.6: the deal is a choice, then a roll — not a free action.
     const res = SIM.resolveDeal(product,
       { price: evalResult.price, estUnits: evalResult.estUnits },
-      state.deal, { fame: brandFame(brand) });
+      state.deal,
+      { fame: brandFame(brand), loyalty: DATA.segments[segName].loyalty });
 
     // consequences land
     state.heat.street += res.heatDelta.street;

@@ -464,9 +464,9 @@ var PURITY = (() => {
     "Desperate Stranger": { risk: 20, trust: 0, volatility: 1.5, blurb: "twitchy, needs it now" }
   };
   var DEAL_SIZES = {
-    "Small": { exposure: 0, unitsMult: 0.5, evidenceMult: 0.6 },
-    "Normal": { exposure: 8, unitsMult: 1, evidenceMult: 1 },
-    "Bulk": { exposure: 18, unitsMult: 2.2, evidenceMult: 1.8 }
+    "Small": { unitsMult: 0.45, priceMult: 1.1, exposureMult: 0.75, evidenceMult: 0.6 },
+    "Normal": { unitsMult: 1, priceMult: 1, exposureMult: 1, evidenceMult: 1 },
+    "Bulk": { unitsMult: 2.2, priceMult: 0.78, exposureMult: 1.35, evidenceMult: 1.8 }
   };
   var clamp3 = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
   function conspicuousness(product, fame) {
@@ -478,7 +478,7 @@ var PURITY = (() => {
     const size = DEAL_SIZES[choice.size];
     const conspic = conspicuousness(product, fame);
     const exposure = clamp3(
-      loc.visibility + buyer.risk + size.exposure + conspic - skill - buyer.trust,
+      (loc.visibility + buyer.risk + conspic - skill - buyer.trust) * size.exposureMult,
       0,
       100
     );
@@ -496,18 +496,28 @@ var PURITY = (() => {
   }
   var NO_HEAT = { street: 0, evidence: 0, identity: 0 };
   function resolveDeal(product, offer, choice, opts = {}) {
-    const { fame = 0, skill = 12, rng = Math.random } = opts;
+    const { fame = 0, skill = 12, loyalty = 0, rng = Math.random } = opts;
     const loc = LOCATIONS[choice.location];
     const size = DEAL_SIZES[choice.size];
     const risks = dealRisks(product, choice, fame, skill);
+    const connectedBuyer = choice.size === "Bulk" && loyalty >= 0.7;
+    if (connectedBuyer) risks.pIdentify = Math.min(0.6, risks.pIdentify * 1.3);
     const fullUnits = Math.max(1, Math.round(offer.estUnits * size.unitsMult * loc.volumeMult));
-    const unitPrice = offer.price * loc.priceMult;
+    const unitPrice = offer.price * loc.priceMult * size.priceMult * (connectedBuyer ? 0.9 : 1);
     const sale = (units) => ({
       moved: units,
       revenue: Math.round(units * unitPrice),
       marginPct: unitPrice > 0 ? Math.round((unitPrice - product.unitCost) / unitPrice * 100) : 0
     });
-    const mk = (outcome, units, heatDelta, read, consequences) => ({ outcome, risks, ...sale(units), heatDelta, read, consequences });
+    const wholesaleNote = choice.size === "Bulk" ? [connectedBuyer ? "- wholesale discount, steeper for a connected buyer \u2014 and they know you now" : "- wholesale discount \u2014 you gave up price control to move weight"] : choice.size === "Small" ? ["+ retail premium on a small handoff"] : [];
+    const mk = (outcome, units, heatDelta, read, consequences) => ({
+      outcome,
+      risks,
+      ...sale(units),
+      heatDelta,
+      read,
+      consequences: units > 0 ? [...consequences, ...wholesaleNote] : consequences
+    });
     if (rng() < risks.pSting) {
       return mk(
         "Sting Attempt",

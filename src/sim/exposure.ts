@@ -52,16 +52,20 @@ export const BUYERS: Record<string, BuyerRead> = {
   "Desperate Stranger": { risk: 20, trust: 0,  volatility: 1.5, blurb: "twitchy, needs it now" },
 };
 
+// Deal sizes are wholesale-shaped: Bulk is one buyer/channel taking weight to
+// redistribute. You move more units NOW, but give up price control and leave a
+// bigger footprint. "I can dump this, but…" is the intended feeling.
 export interface DealSize {
-  exposure: number;
   unitsMult: number;
+  priceMult: number;    // Small earns a retail premium; Bulk eats a wholesale discount
+  exposureMult: number;
   evidenceMult: number; // more product in one place = more provable
 }
 
 export const DEAL_SIZES: Record<string, DealSize> = {
-  "Small":  { exposure: 0,  unitsMult: 0.5, evidenceMult: 0.6 },
-  "Normal": { exposure: 8,  unitsMult: 1.0, evidenceMult: 1.0 },
-  "Bulk":   { exposure: 18, unitsMult: 2.2, evidenceMult: 1.8 },
+  "Small":  { unitsMult: 0.45, priceMult: 1.10, exposureMult: 0.75, evidenceMult: 0.6 },
+  "Normal": { unitsMult: 1.00, priceMult: 1.00, exposureMult: 1.00, evidenceMult: 1.0 },
+  "Bulk":   { unitsMult: 2.20, priceMult: 0.78, exposureMult: 1.35, evidenceMult: 1.8 },
 };
 
 export type DealOutcome =
@@ -100,7 +104,7 @@ export function dealRisks(product: Product, choice: DealChoice, fame = 0, skill 
   const conspic = conspicuousness(product, fame);
 
   const exposure = clamp(
-    loc.visibility + buyer.risk + size.exposure + conspic - skill - buyer.trust,
+    (loc.visibility + buyer.risk + conspic - skill - buyer.trust) * size.exposureMult,
     0, 100);
 
   // Three channels, per the doc: a cop seeing "something weird" ≠ knowing it was you
@@ -140,24 +144,36 @@ export function resolveDeal(
   product: Product,
   offer: { price: number; estUnits: number },
   choice: DealChoice,
-  opts: { fame?: number; skill?: number; rng?: () => number } = {},
+  opts: { fame?: number; skill?: number; loyalty?: number; rng?: () => number } = {},
 ): DealResult {
-  const { fame = 0, skill = 12, rng = Math.random } = opts;
+  const { fame = 0, skill = 12, loyalty = 0, rng = Math.random } = opts;
   const loc = LOCATIONS[choice.location];
   const size = DEAL_SIZES[choice.size];
   const risks = dealRisks(product, choice, fame, skill);
 
+  // Bulk into a premium/loyal segment = a connected buyer who can move it quietly —
+  // but now someone knows you. Harsher discount, higher identity risk.
+  const connectedBuyer = choice.size === "Bulk" && loyalty >= 0.7;
+  if (connectedBuyer) risks.pIdentify = Math.min(0.6, risks.pIdentify * 1.3);
+
   const fullUnits = Math.max(1, Math.round(offer.estUnits * size.unitsMult * loc.volumeMult));
-  const unitPrice = offer.price * loc.priceMult;
+  const unitPrice = offer.price * loc.priceMult * size.priceMult * (connectedBuyer ? 0.9 : 1);
   const sale = (units: number) => ({
     moved: units,
     revenue: Math.round(units * unitPrice),
     marginPct: unitPrice > 0 ? Math.round(((unitPrice - product.unitCost) / unitPrice) * 100) : 0,
   });
 
+  const wholesaleNote = choice.size === "Bulk"
+    ? [connectedBuyer
+        ? "- wholesale discount, steeper for a connected buyer — and they know you now"
+        : "- wholesale discount — you gave up price control to move weight"]
+    : choice.size === "Small" ? ["+ retail premium on a small handoff"] : [];
+
   const mk = (outcome: DealOutcome, units: number, heatDelta: HeatDelta,
               read: string[], consequences: string[]): DealResult =>
-    ({ outcome, risks, ...sale(units), heatDelta, read, consequences });
+    ({ outcome, risks, ...sale(units), heatDelta, read,
+       consequences: units > 0 ? [...consequences, ...wholesaleNote] : consequences });
 
   if (rng() < risks.pSting) {
     return mk("Sting Attempt", 0, { street: 2, evidence: 2, identity: 2 },

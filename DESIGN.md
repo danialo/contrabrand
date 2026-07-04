@@ -729,6 +729,14 @@ Desperate Stranger) · 3 deal sizes · one conspicuousness value · one exposure
 outcomes. Enough to prove distribution choices create interesting risk without building the
 empire layer.
 
+**Deal sizes are wholesale-shaped** (first playtest tuning): Bulk = one buyer/channel taking
+weight to redistribute — more units now, but a wholesale discount (×0.78), a bigger footprint
+(exposure ×1.35, evidence ×1.8), and possible brand dilution. Small earns a retail premium
+(×1.10) at low exposure (×0.75). Bulk into a *premium/loyal* segment means a **connected
+buyer**: steeper discount (further ×0.9) and higher identity risk (×1.3) — they can move it
+quietly, but now someone knows you. Intended feel: *"I can dump this now, but I'm giving up
+price control and creating a bigger footprint."* Invariants pinned in `tests/exposure.test.ts`.
+
 ## 4.7 Heat & Investigation — deferred
 
 Exposure events (§4.6), signature traceability, scandal, sourcing, and production byproducts

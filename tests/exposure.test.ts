@@ -123,6 +123,34 @@ describe("exposure feeds heat without becoming heat (heat DELTAS, not a meter)",
   });
 });
 
+describe("wholesale bulk (dump now, give up price control)", () => {
+  const CLEAN = () => 0.99; // steer every roll to the clean branch
+
+  it("Bulk moves more units than Normal, but earns less per unit", () => {
+    const deal = (size: string) => resolveDeal(PLAIN, OFFER, choice("Club Bathroom", "Regular", size), { rng: CLEAN });
+    const bulk = deal("Bulk"), normal = deal("Normal");
+    expect(bulk.moved).toBeGreaterThan(normal.moved);
+    expect(bulk.revenue / bulk.moved).toBeLessThan(normal.revenue / normal.moved);
+  });
+
+  it("Small earns a retail premium per unit over Normal", () => {
+    const deal = (size: string) => resolveDeal(PLAIN, OFFER, choice("Club Bathroom", "Regular", size), { rng: CLEAN });
+    const small = deal("Small"), normal = deal("Normal");
+    expect(small.revenue / small.moved).toBeGreaterThan(normal.revenue / normal.moved);
+    expect(small.risks.exposure).toBeLessThan(normal.risks.exposure);
+  });
+
+  it("premium-segment Bulk: beats Normal on total revenue, loses on margin, raises identity risk", () => {
+    // loyalty ≥ 0.7 marks a premium/loyal segment (Connoisseurs) → connected buyer
+    const opts = { rng: CLEAN, loyalty: 0.9 };
+    const bulk = resolveDeal(PLAIN, OFFER, choice("Private Loft", "Regular", "Bulk"), opts);
+    const normal = resolveDeal(PLAIN, OFFER, choice("Private Loft", "Regular", "Normal"), opts);
+    expect(bulk.revenue).toBeGreaterThan(normal.revenue);        // the temptation
+    expect(bulk.marginPct).toBeLessThan(normal.marginPct);       // the discount
+    expect(bulk.risks.pIdentify).toBeGreaterThan(normal.risks.pIdentify); // the shadow
+  });
+});
+
 describe("selling must stay tempting (anti-punitive check)", () => {
   it("a sane deal (Regular buyer, Normal size) resolves clean most of the time", () => {
     const risks = dealRisks(PLAIN, choice("Club Bathroom", "Regular", "Normal"));
