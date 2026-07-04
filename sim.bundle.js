@@ -23,6 +23,7 @@ var PURITY = (() => {
   __export(index_exports, {
     ARCHETYPES: () => ARCHETYPES,
     BASE: () => BASE,
+    BASE_BATCH_UNITS: () => BASE_BATCH_UNITS,
     BASE_VALUE: () => BASE_VALUE,
     BUYERS: () => BUYERS,
     DATA: () => DATA,
@@ -263,6 +264,7 @@ var PURITY = (() => {
     Attended: { sigma: 2, costMult: 1.3, bonus: 4 }
     // bonus → pur/stab/smooth
   };
+  var BASE_BATCH_UNITS = 60;
   var clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
   function gauss() {
     let u = 0, v = 0;
@@ -305,6 +307,7 @@ var PURITY = (() => {
       quality: q,
       trace: clamp(b.trace, 0, 100),
       yieldMult,
+      batchUnits: Math.round(BASE_BATCH_UNITS * yieldMult),
       unitCost: Math.round(unitCost * 100) / 100,
       band: mode.sigma * 1.6,
       cutFlag: cut > 0.25
@@ -517,7 +520,8 @@ var PURITY = (() => {
     const risks = dealRisks(product, choice, fame, skill);
     const connectedBuyer = choice.size === "Bulk" && loyalty >= 0.7;
     if (connectedBuyer) risks.pIdentify = Math.min(0.6, risks.pIdentify * 1.3);
-    const fullUnits = Math.max(1, Math.round(offer.estUnits * size.unitsMult * loc.volumeMult));
+    const demandUnits = Math.max(1, Math.round(offer.estUnits * size.unitsMult * loc.volumeMult));
+    const brought = Math.max(0, Math.min(demandUnits, offer.stock ?? Infinity));
     const unitPrice = offer.price * loc.priceMult * size.priceMult * (connectedBuyer ? 0.9 : 1);
     const sale = (units) => ({
       moved: units,
@@ -525,10 +529,11 @@ var PURITY = (() => {
       marginPct: unitPrice > 0 ? Math.round((unitPrice - product.unitCost) / unitPrice * 100) : 0
     });
     const wholesaleNote = choice.size === "Bulk" ? [connectedBuyer ? "- wholesale discount, steeper for a connected buyer \u2014 and they know you now" : "- wholesale discount \u2014 you gave up price control to move weight"] : choice.size === "Small" ? ["+ retail premium on a small handoff"] : [];
-    const mk = (outcome, units, heatDelta, read, consequences) => ({
+    const mk = (outcome, units, unitsLost, heatDelta, read, consequences) => ({
       outcome,
       risks,
       ...sale(units),
+      unitsLost,
       heatDelta,
       read,
       consequences: units > 0 ? [...consequences, ...wholesaleNote] : consequences
@@ -537,19 +542,21 @@ var PURITY = (() => {
       return mk(
         "Sting Attempt",
         0,
+        brought,
         { street: 2, evidence: 2, identity: 2 },
         [`The buyer was wearing a wire. You walked into it at the ${choice.location.toLowerCase()}.`],
-        ["- deal dead, product compromised", "+ heavy evidence created", "+ your face is in a file now"]
+        [`- ${brought}u compromised \u2014 gone`, "+ heavy evidence created", "+ your face is in a file now"]
       );
     }
     if (rng() < risks.pInterrupt) {
       if (rng() < 0.55) {
         return mk(
           "Buyer Spooked",
-          Math.round(fullUnits * 0.3),
+          Math.round(brought * 0.3),
+          0,
           { street: 1, evidence: 0, identity: 0 },
           [`${choice.buyer} got twitchy mid-handoff. Some product moved before they bolted.`],
-          ["- most of the batch unsold", "- buyer trust dropped", "+ small local suspicion, no evidence"]
+          ["- most of the handoff unsold (back in stock)", "- buyer trust dropped", "+ small local suspicion, no evidence"]
         );
       }
       const seized = rng() < risks.pEvidence;
@@ -557,24 +564,27 @@ var PURITY = (() => {
         return mk(
           "Product Seized",
           0,
+          brought,
           { street: 1, evidence: 2, identity: 0 },
           [`The handoff got stopped at the ${choice.location.toLowerCase()} \u2014 and the package walked away in an evidence bag.`],
-          ["- sale failed, product lost", "+ street heat", "+ branded product now links batches (signature)"]
+          [`- sale failed, ${brought}u lost`, "+ street heat", "+ branded product now links batches (signature)"]
         );
       }
       return mk(
         "Deal Interrupted",
         0,
+        0,
         { street: 1, evidence: 0, identity: 0 },
-        [`Security turned the corner at the wrong moment. Deal dead, but you walked clean.`],
-        ["- sale failed", "+ minor local suspicion"]
+        [`Security turned the corner at the wrong moment. Deal dead, but you walked with the product.`],
+        ["- sale failed (stock intact)", "+ minor local suspicion"]
       );
     }
     if (rng() < risks.pIdentify) {
-      const s2 = sale(fullUnits);
+      const s2 = sale(brought);
       return mk(
         "Dealer Identified",
-        fullUnits,
+        brought,
+        0,
         { street: 0, evidence: 0, identity: 2 },
         [
           `Sale went through \u2014 $${s2.revenue}. But ${choice.buyer.toLowerCase()} can put a name to your face now.`,
@@ -583,21 +593,23 @@ var PURITY = (() => {
         ["+ full revenue", "- someone can flip on you later", "+ identity exposure"]
       );
     }
-    const s = sale(fullUnits);
+    const s = sale(brought);
     if (risks.exposure > 35) {
       return mk(
         "Clean but Tense",
-        fullUnits,
+        brought,
+        0,
         NO_HEAT,
-        [`Moved ${fullUnits}u for $${s.revenue}. Too many eyes at the ${choice.location.toLowerCase()} \u2014 sloppier than it needed to be.`],
+        [`Moved ${brought}u for $${s.revenue}. Too many eyes at the ${choice.location.toLowerCase()} \u2014 sloppier than it needed to be.`],
         ["+ full revenue", "\xB7 no heat created \u2014 this time"]
       );
     }
     return mk(
       "Clean Sale",
-      fullUnits,
+      brought,
+      0,
       NO_HEAT,
-      [`Moved ${fullUnits}u for $${s.revenue}. Nobody looked twice. ${loc.blurb}.`],
+      [`Moved ${brought}u for $${s.revenue}. Nobody looked twice. ${loc.blurb}.`],
       ["+ full revenue", "\xB7 no heat created"]
     );
   }
