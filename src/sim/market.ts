@@ -72,10 +72,12 @@ export function evalSegment(product: Product, segName: string, market: Market): 
 
   const core = purityOk ? effectFit * qualityFit * riskFit * novelty : 0;
 
-  // "can/will they pay?" — elasticity as a price multiplier
+  // "can/will they pay?" — elasticity as a price multiplier. Saturation sags the
+  // CLEARING PRICE too (§2.4), not just unit demand: a flooded profile pays less.
   const priceMult = 1.6 - seg.elasticity;
   const price = purityOk
-    ? BASE_VALUE * priceMult * (0.55 + 0.9 * effectFit * qualityFit * riskFit) * (0.6 + q.pot / 125)
+    ? BASE_VALUE * priceMult * (0.55 + 0.9 * effectFit * qualityFit * riskFit)
+      * (0.6 + q.pot / 125) * (0.6 + 0.4 * novelty)
     : 0;
   const estUnits = Math.round(seg.appetite * core);
   const margin = price > 0 ? (price - product.unitCost) / price : 0;

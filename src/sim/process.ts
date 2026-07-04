@@ -27,7 +27,11 @@ export interface Product {
   cutFlag: boolean;
 }
 
-/** Units a ×1.0-yield batch produces. Cutting stretches it; that's the greed lever. */
+/**
+ * Units per 100 points of total ingredient input at ×1.0 yield. Ratios define the
+ * recipe; the sliders' TOTAL defines how much you cook (quantity control lives in
+ * the same controls as the recipe). Cutting stretches it further.
+ */
 export const BASE_BATCH_UNITS = 60;
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
@@ -85,7 +89,9 @@ export function computeProduct(recipe: Recipe, noise: boolean): Product | null {
     quality: q,
     trace: clamp(b.trace, 0, 100),
     yieldMult,
-    batchUnits: Math.round(BASE_BATCH_UNITS * yieldMult),
+    batchUnits: Math.round(
+      (Object.values(recipe.amounts).reduce((a, b) => a + b, 0) / 100) *
+      BASE_BATCH_UNITS * yieldMult),
     unitCost: Math.round(unitCost * 100) / 100,
     band: mode.sigma * 1.6,
     cutFlag: cut > 0.25,

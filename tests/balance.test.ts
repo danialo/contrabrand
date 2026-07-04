@@ -208,6 +208,7 @@ describe("market memory: saturation and trend", () => {
     const after = evalSegment(product(GUTTER), "Grinders", m);
     expect(after.novelty).toBeLessThan(0.6);
     expect(after.estUnits).toBeLessThan(before.estUnits);
+    expect(after.price).toBeLessThan(before.price); // flooding sags the clearing price too
   });
 
   it("shiftTrend resets saturation", () => {

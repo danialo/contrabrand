@@ -162,6 +162,14 @@ describe("batch inventory: deals consume finite stock (playtest finding: seized 
     expect(cut.batchUnits).toBeGreaterThan(straight.batchUnits);
   });
 
+  it("bigger input totals cook bigger batches at the same quality and unit cost", () => {
+    const small = computeProduct(recipe({ "Spark Base": 30, "Velvet Binder": 20 }), false)!;
+    const big = computeProduct(recipe({ "Spark Base": 60, "Velvet Binder": 40 }), false)!;
+    expect(big.batchUnits).toBe(small.batchUnits * 2);   // quantity control = slider totals
+    expect(big.quality.pot).toBeCloseTo(small.quality.pot, 5); // same ratios → same drug
+    expect(big.unitCost).toBeCloseTo(small.unitCost, 5);
+  });
+
   it("moved units are capped by remaining stock", () => {
     const r = resolveDeal(PLAIN, { ...OFFER, stock: 5 }, choice("Club Bathroom", "Regular", "Bulk"), { rng: CLEAN });
     expect(r.moved).toBe(5);
