@@ -46,6 +46,7 @@ var PURITY = (() => {
     evalSegment: () => evalSegment,
     generateName: () => generateName,
     newMarket: () => newMarket,
+    previewDeal: () => previewDeal,
     ratios: () => ratios,
     recordSale: () => recordSale,
     resolveDeal: () => resolveDeal,
@@ -516,6 +517,15 @@ var PURITY = (() => {
       pSting: exposure > 90 ? (exposure - 90) / 60 : 0
     };
   }
+  function previewDeal(product, offer, choice, opts = {}) {
+    const loc = LOCATIONS[choice.location];
+    const size = DEAL_SIZES[choice.size];
+    const connectedBuyer = choice.size === "Bulk" && (opts.loyalty ?? 0) >= 0.7;
+    const demandUnits = Math.max(1, Math.round(offer.estUnits * size.unitsMult * loc.volumeMult));
+    const brought = Math.max(0, Math.min(demandUnits, offer.stock ?? Infinity));
+    const unitPrice = offer.price * loc.priceMult * size.priceMult * (connectedBuyer ? 0.9 : 1);
+    return { demandUnits, brought, unitPrice, stockLimited: brought < demandUnits };
+  }
   var NO_HEAT = { street: 0, evidence: 0, identity: 0 };
   function resolveDeal(product, offer, choice, opts = {}) {
     const { fame = 0, skill = 12, loyalty = 0, rng = Math.random } = opts;
@@ -524,15 +534,14 @@ var PURITY = (() => {
     const risks = dealRisks(product, choice, fame, skill);
     const connectedBuyer = choice.size === "Bulk" && loyalty >= 0.7;
     if (connectedBuyer) risks.pIdentify = Math.min(0.6, risks.pIdentify * 1.3);
-    const demandUnits = Math.max(1, Math.round(offer.estUnits * size.unitsMult * loc.volumeMult));
-    const brought = Math.max(0, Math.min(demandUnits, offer.stock ?? Infinity));
-    const unitPrice = offer.price * loc.priceMult * size.priceMult * (connectedBuyer ? 0.9 : 1);
+    const { demandUnits, brought, unitPrice, stockLimited } = previewDeal(product, offer, choice, { loyalty });
     const sale = (units) => ({
       moved: units,
       revenue: Math.round(units * unitPrice),
       marginPct: unitPrice > 0 ? Math.round((unitPrice - product.unitCost) / unitPrice * 100) : 0
     });
     const wholesaleNote = choice.size === "Bulk" ? [connectedBuyer ? "- wholesale discount, steeper for a connected buyer \u2014 and they know you now" : "- wholesale discount \u2014 you gave up price control to move weight"] : choice.size === "Small" ? ["+ retail premium on a small handoff"] : [];
+    if (stockLimited) wholesaleNote.push(`\xB7 stock-limited \u2014 the deal wanted ${demandUnits}u, you had ${brought}u`);
     const mk = (outcome, units, unitsLost, heatDelta, read, consequences) => ({
       outcome,
       risks,
@@ -637,6 +646,7 @@ var PURITY = (() => {
     recordSale,
     shiftTrend,
     dealRisks,
+    previewDeal,
     resolveDeal
   };
   var NAMES = { generate: generateName, slang: slangLine };
