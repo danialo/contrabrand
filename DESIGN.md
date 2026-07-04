@@ -761,8 +761,16 @@ The §4.6 deltas feed three pools with *different dynamics* — never one meter:
 | **Evidence** | global | seizures, stings, recovered product; **multiplied by signature linking** | **no** — evidence doesn't evaporate | "what can they prove?" |
 | **Identity** | global | identified events, flipped buyers, repeat-buyer patterns, fame | barely | "who does the case point at?" |
 
-**The load-bearing interaction: `case_strength = evidence × identity`.** Both are
-required for the hammer. This creates two viable outlaw archetypes *for free*:
+**The load-bearing interaction: `case_strength = √(evidence · identity)`.** Both are
+required for the hammer — *they need proof AND a target.*
+
+> **Why the geometric mean (intentional, playtest-ratified):** it preserves the
+> both-pools gate (either pool at 0 → case 0) while keeping thresholds tunable. Raw
+> product made escalation too brittle (tier 4 needed ~90×90 — the ladder never fired);
+> arithmetic mean would let one pool carry the case alone. √(e·i) means once they have
+> both, pressure rises fast enough to matter. Thresholds: 10 / 25 / 50 / 80.
+
+This creates two viable outlaw archetypes *for free*:
 - **Famous but unproven** — high identity, low evidence. They know it's you; they can't
   prove it. You live under surveillance and harassment, but no warrant comes.
 - **Proven but anonymous** — high evidence, low identity. They have a case against *an
@@ -832,6 +840,12 @@ event: lawyer up (heavy cash burn, case partially suppressed), lose the lab (ass
 identity retained), or take the setback (downtime, fines). After any bust, **evidence
 drops sharply** — the prosecution played its hand; the file starts thinner. The career
 continues, poorer and warier.
+
+> **Tune-test candidate (do not change before play):** tier-4 raid is currently a flat
+> 50% per cook. If playtests read it as random rather than earned, replace with an
+> escalating **warrant clock** — cook 1: 20%, cook 2: 35%, cook 3: 50%, cook 4+: 70%;
+> Lay Low nudges the clock back slightly (never the case). More "pushing my luck"
+> texture, same ceiling.
 
 ### §4.7.6 Pressure-release valves (anti-doom-spiral)
 
