@@ -37,22 +37,34 @@ var PURITY = (() => {
     SCALE: () => SCALE,
     SEGMENTS: () => SEGMENTS,
     SIM: () => SIM,
+    TIER_NAMES: () => TIER_NAMES,
+    applyDeal: () => applyDeal,
+    applyRaid: () => applyRaid,
     archetypeRead: () => archetypeRead,
     blend: () => blend,
+    caseStrength: () => caseStrength,
+    caseTier: () => caseTier,
     computeProduct: () => computeProduct,
     conspicuousness: () => conspicuousness,
+    cookTick: () => cookTick,
     cosine: () => cosine2,
     dealRisks: () => dealRisks,
     evalSegment: () => evalSegment,
     generateName: () => generateName,
+    heatExposure: () => heatExposure,
+    layLow: () => layLow,
+    newHeat: () => newHeat,
     newMarket: () => newMarket,
     previewDeal: () => previewDeal,
+    raidCheck: () => raidCheck,
     ratios: () => ratios,
     recordSale: () => recordSale,
     resolveDeal: () => resolveDeal,
     shiftTrend: () => shiftTrend,
+    signatureKey: () => signatureKey,
     slangLine: () => slangLine,
-    streetRead: () => streetRead
+    streetRead: () => streetRead,
+    tickMarket: () => tickMarket
   });
 
   // src/sim/ingredients.ts
@@ -385,6 +397,11 @@ var PURITY = (() => {
       if (s !== segName) market.saturation[s] = Math.min(1, market.saturation[s] + 0.04);
     }
   }
+  function tickMarket(market) {
+    for (const s in market.saturation) {
+      market.saturation[s] = Math.min(1, market.saturation[s] + 0.15);
+    }
+  }
   function shiftTrend(market) {
     for (const s in market.preferred) {
       market.preferred[s] = market.preferred[s].map((v) => clamp2(v + (Math.random() * 30 - 15), -100, 100));
@@ -498,13 +515,13 @@ var PURITY = (() => {
   function conspicuousness(product, fame) {
     return product.trace * 0.25 + (product.cutFlag ? 5 : 0) + (product.quality.tox >= 50 ? 5 : 0) + fame;
   }
-  function dealRisks(product, choice, fame = 0, skill = 12) {
+  function dealRisks(product, choice, fame = 0, skill = 12, heatMod = 0) {
     const loc = LOCATIONS[choice.location];
     const buyer = BUYERS[choice.buyer];
     const size = DEAL_SIZES[choice.size];
     const conspic = conspicuousness(product, fame);
     const exposure = clamp3(
-      (loc.visibility + buyer.risk + conspic - skill - buyer.trust) * size.exposureMult,
+      (loc.visibility + buyer.risk + conspic + heatMod - skill - buyer.trust) * size.exposureMult,
       0,
       100
     );
@@ -531,10 +548,10 @@ var PURITY = (() => {
   }
   var NO_HEAT = { street: 0, evidence: 0, identity: 0 };
   function resolveDeal(product, offer, choice, opts = {}) {
-    const { fame = 0, skill = 12, loyalty = 0, rng = Math.random } = opts;
+    const { fame = 0, skill = 12, loyalty = 0, heatMod = 0, rng = Math.random } = opts;
     const loc = LOCATIONS[choice.location];
     const size = DEAL_SIZES[choice.size];
-    const risks = dealRisks(product, choice, fame, skill);
+    const risks = dealRisks(product, choice, fame, skill, heatMod);
     const connectedBuyer = choice.size === "Bulk" && loyalty >= 0.7;
     if (connectedBuyer) risks.pIdentify = Math.min(0.6, risks.pIdentify * 1.3);
     const { demandUnits, brought, unitPrice, stockLimited } = previewDeal(product, offer, choice, { loyalty });
@@ -630,6 +647,77 @@ var PURITY = (() => {
     );
   }
 
+  // src/sim/heat.ts
+  var TIER_NAMES = [
+    "Unnoticed",
+    "Pattern noticed",
+    "Active investigation",
+    "Case building",
+    "Warrant"
+  ];
+  var TIER_THRESHOLDS = [10, 25, 50, 80];
+  var clamp4 = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+  function newHeat() {
+    return { street: {}, evidence: 0, identity: 0, seizuresBySignature: {} };
+  }
+  function caseStrength(heat) {
+    return Math.sqrt(heat.evidence * heat.identity);
+  }
+  function caseTier(heat) {
+    const c = caseStrength(heat);
+    let tier = 0;
+    TIER_THRESHOLDS.forEach((t, i) => {
+      if (c >= t) tier = i + 1;
+    });
+    return tier;
+  }
+  function signatureKey(recipe) {
+    const r = ratios(recipe.amounts);
+    if (!r) return "none";
+    return Object.entries(r).filter(([, v]) => v > 0.02).map(([k, v]) => `${k}:${Math.round(v * 10)}`).sort().join("|") + `|${recipe.mode}`;
+  }
+  function applyDeal(heat, segName, delta, opts) {
+    const { completed, signature, fame = 0 } = opts;
+    heat.street[segName] = clamp4(
+      (heat.street[segName] ?? 0) + (completed ? 0.5 : 0) + delta.street * 3,
+      0,
+      100
+    );
+    if (delta.evidence > 0) {
+      const linked = heat.seizuresBySignature[signature] ?? 0;
+      heat.evidence = clamp4(heat.evidence + delta.evidence * 4 * (1 + 0.5 * linked), 0, 100);
+      heat.seizuresBySignature[signature] = linked + 1;
+    }
+    heat.identity = clamp4(
+      heat.identity + delta.identity * 5 + (completed && fame >= 8 ? 1 / 3 : 0),
+      0,
+      100
+    );
+  }
+  function cookTick(heat) {
+    const decay = caseTier(heat) >= 1 ? 0.1 : 0.15;
+    for (const s in heat.street) heat.street[s] = Math.max(0, heat.street[s] * (1 - decay));
+  }
+  function layLow(heat) {
+    for (const s in heat.street) heat.street[s] = Math.max(0, heat.street[s] * 0.7);
+  }
+  function heatExposure(heat, segName) {
+    const tier = caseTier(heat);
+    return Math.min(
+      25,
+      (heat.street[segName] ?? 0) * 0.3 + (tier >= 2 ? 4 : 0) + (tier >= 3 ? 10 : 0)
+    );
+  }
+  function raidCheck(heat, rng = Math.random) {
+    return caseTier(heat) === 4 && rng() < 0.5;
+  }
+  function applyRaid(heat) {
+    heat.evidence = Math.round(heat.evidence * 0.3);
+    heat.identity = Math.round(heat.identity * 0.8);
+    for (const s in heat.street) heat.street[s] *= 0.5;
+    heat.seizuresBySignature = {};
+  }
+
   // src/sim/index.ts
   var DATA = {
     ingredients: INGREDIENTS,
@@ -648,9 +736,21 @@ var PURITY = (() => {
     newMarket,
     recordSale,
     shiftTrend,
+    tickMarket,
     dealRisks,
     previewDeal,
-    resolveDeal
+    resolveDeal,
+    TIER_NAMES,
+    newHeat,
+    applyDeal,
+    cookTick,
+    layLow,
+    heatExposure,
+    caseStrength,
+    caseTier,
+    raidCheck,
+    applyRaid,
+    signatureKey
   };
   var NAMES = { generate: generateName, slang: slangLine };
   return __toCommonJS(index_exports);
