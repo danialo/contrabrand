@@ -360,7 +360,7 @@ var PURITY = (() => {
     if (novelty < 0.7) warnings.push("market flooded with this profile");
     const core = purityOk ? effectFit * qualityFit * riskFit * novelty : 0;
     const priceMult = 1.6 - seg.elasticity;
-    const price = purityOk ? BASE_VALUE * priceMult * (0.55 + 0.9 * effectFit * qualityFit * riskFit) * (0.6 + q.pot / 125) * (0.6 + 0.4 * novelty) : 0;
+    const price = purityOk ? BASE_VALUE * priceMult * (0.55 + 0.9 * effectFit * qualityFit * riskFit) * (0.6 + q.pot / 125) * (0.4 + 0.6 * novelty) : 0;
     const estUnits = Math.round(seg.appetite * core);
     const margin = price > 0 ? (price - product.unitCost) / price : 0;
     return {
@@ -376,8 +376,11 @@ var PURITY = (() => {
       warnings
     };
   }
-  function recordSale(market, segName) {
-    market.saturation[segName] = Math.max(0.3, market.saturation[segName] * 0.82);
+  function recordSale(market, segName, units = 15) {
+    if (units <= 0) return;
+    const seg = SEGMENTS[segName];
+    const factor = Math.min(0.95, Math.pow(0.5, units / seg.appetite));
+    market.saturation[segName] = Math.max(0.3, market.saturation[segName] * factor);
     for (const s in market.saturation) {
       if (s !== segName) market.saturation[s] = Math.min(1, market.saturation[s] + 0.04);
     }

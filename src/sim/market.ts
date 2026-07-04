@@ -73,11 +73,12 @@ export function evalSegment(product: Product, segName: string, market: Market): 
   const core = purityOk ? effectFit * qualityFit * riskFit * novelty : 0;
 
   // "can/will they pay?" — elasticity as a price multiplier. Saturation sags the
-  // CLEARING PRICE too (§2.4), not just unit demand: a flooded profile pays less.
+  // CLEARING PRICE too (§2.4), not just unit demand: a flooded profile pays less,
+  // and it bites — down to ~a 45% discount at full flood.
   const priceMult = 1.6 - seg.elasticity;
   const price = purityOk
     ? BASE_VALUE * priceMult * (0.55 + 0.9 * effectFit * qualityFit * riskFit)
-      * (0.6 + q.pot / 125) * (0.6 + 0.4 * novelty)
+      * (0.6 + q.pot / 125) * (0.4 + 0.6 * novelty)
     : 0;
   const estUnits = Math.round(seg.appetite * core);
   const margin = price > 0 ? (price - product.unitCost) / price : 0;
@@ -92,9 +93,16 @@ export function evalSegment(product: Product, segName: string, market: Market): 
   };
 }
 
-/** Selling floods the profile for that segment; others slowly recover. */
-export function recordSale(market: Market, segName: string): void {
-  market.saturation[segName] = Math.max(0.3, market.saturation[segName] * 0.82);
+/**
+ * Selling floods the segment IN PROPORTION TO VOLUME vs its appetite — dumping a
+ * full batch in one bulk deal craters the market; a small handoff barely ticks it.
+ * Selling one appetite's worth halves novelty. Other segments slowly recover.
+ */
+export function recordSale(market: Market, segName: string, units = 15): void {
+  if (units <= 0) return; // a failed deal moved nothing — nothing floods
+  const seg = SEGMENTS[segName];
+  const factor = Math.min(0.95, Math.pow(0.5, units / seg.appetite));
+  market.saturation[segName] = Math.max(0.3, market.saturation[segName] * factor);
   for (const s in market.saturation) {
     if (s !== segName) market.saturation[s] = Math.min(1, market.saturation[s] + 0.04);
   }

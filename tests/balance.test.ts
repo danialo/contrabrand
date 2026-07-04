@@ -201,14 +201,27 @@ describe("tuning finding: the Gravemilk hole (fixed by The Numb)", () => {
 });
 
 describe("market memory: saturation and trend", () => {
-  it("repeat sales flood a segment (novelty decays toward the floor)", () => {
+  it("flooding scales with volume: dumping a full batch craters the price", () => {
     const m = newMarket();
     const before = evalSegment(product(GUTTER), "Grinders", m);
-    for (let i = 0; i < 4; i++) recordSale(m, "Grinders");
+    recordSale(m, "Grinders", 60); // one bulk deal, whole batch
     const after = evalSegment(product(GUTTER), "Grinders", m);
-    expect(after.novelty).toBeLessThan(0.6);
+    expect(after.price).toBeLessThan(before.price * 0.85);   // ≥15% price drop from ONE dump
     expect(after.estUnits).toBeLessThan(before.estUnits);
-    expect(after.price).toBeLessThan(before.price); // flooding sags the clearing price too
+  });
+
+  it("dumping into a SMALL segment hits harder than into a big one", () => {
+    const m = newMarket();
+    recordSale(m, "Grinders", 60);        // appetite 100
+    recordSale(m, "Wellness Crowd", 60);  // appetite 45
+    expect(m.saturation["Wellness Crowd"]).toBeLessThan(m.saturation["Grinders"]);
+    expect(m.saturation["Wellness Crowd"]).toBeLessThan(0.5); // > appetite's worth → cratered
+  });
+
+  it("a small handoff barely moves the market", () => {
+    const m = newMarket();
+    recordSale(m, "Grinders", 5);
+    expect(m.saturation["Grinders"]).toBeGreaterThanOrEqual(0.9);
   });
 
   it("shiftTrend resets saturation", () => {
