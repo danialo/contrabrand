@@ -334,10 +334,21 @@
   $("layLow").addEventListener("click", () => {
     if (state.cash < 150) return;
     state.cash -= 150;
+    const streetBefore = { ...state.heatState.street };
+    const satBefore = { ...state.market.saturation };
     SIM.layLow(state.heatState);
     SIM.tickMarket(state.market);
+    const cooled = Object.entries(streetBefore)
+      .filter(([, v]) => v >= 1)
+      .map(([s, v]) => `${s} ${v.toFixed(0)}→${state.heatState.street[s].toFixed(0)}`)
+      .join(" · ");
+    const recovered = Object.entries(satBefore)
+      .filter(([, v]) => v < 0.95)
+      .map(([s]) => s).join(", ");
     $("flavor").textContent =
-      "You lay low. Streets cool, markets breathe, rent still came due. The file doesn't shrink.";
+      (cooled ? `Laid low. Streets cooled: ${cooled}.` : "Laid low. The streets were already cold.") +
+      (recovered ? ` Markets breathing again: ${recovered}.` : "") +
+      " The file doesn't shrink.";
     renderHeat();
     refresh(true);
   });
