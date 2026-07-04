@@ -561,7 +561,7 @@ var PURITY = (() => {
       marginPct: unitPrice > 0 ? Math.round((unitPrice - product.unitCost) / unitPrice * 100) : 0
     });
     const wholesaleNote = choice.size === "Bulk" ? [connectedBuyer ? "- wholesale discount, steeper for a connected buyer \u2014 and they know you now" : "- wholesale discount \u2014 you gave up price control to move weight"] : choice.size === "Small" ? ["+ retail premium on a small handoff"] : [];
-    if (stockLimited) wholesaleNote.push(`\xB7 stock-limited \u2014 the deal wanted ${demandUnits}u, you had ${brought}u`);
+    if (stockLimited) wholesaleNote.push(`\xB7 short handoff \u2014 deal capacity ${demandUnits}u, you had ${brought}u`);
     const mk = (outcome, units, unitsLost, heatDelta, read, consequences) => ({
       outcome,
       risks,

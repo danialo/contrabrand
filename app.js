@@ -120,7 +120,7 @@
           { price: r.price, estUnits: r.estUnits, stock: state.stock },
           state.deal, { loyalty: DATA.segments[segName].loyalty });
         dealLine = `<div class="dim">this deal (${state.deal.size}): ~${pv.brought}u @ $${pv.unitPrice.toFixed(2)}/u` +
-          (pv.stockLimited ? ` <span class="warn">(stock-limited, wanted ${pv.demandUnits}u)</span>` : "") + `</div>`;
+          (pv.stockLimited ? ` <span class="warn">(deal capacity ${pv.demandUnits}u — you have ${pv.brought}u)</span>` : "") + `</div>`;
       }
       const localHeat = state.heatState.street[segName] ?? 0;
       const heatMod = SIM.heatExposure(state.heatState, segName);
