@@ -53,12 +53,14 @@ var PURITY = (() => {
     cosine: () => cosine2,
     dealRisks: () => dealRisks,
     evalSegment: () => evalSegment,
+    floodPressure: () => floodPressure,
     generateName: () => generateName,
     heatExposure: () => heatExposure,
     layLow: () => layLow,
     newBrandBook: () => newBrandBook,
     newHeat: () => newHeat,
     newMarket: () => newMarket,
+    noveltyFor: () => noveltyFor,
     previewDeal: () => previewDeal,
     raidCheck: () => raidCheck,
     ratios: () => ratios,
@@ -352,12 +354,23 @@ var PURITY = (() => {
   }
   function newMarket() {
     const preferred = {};
-    const saturation = {};
+    const flooded = {};
     for (const s in SEGMENTS) {
       preferred[s] = [...SEGMENTS[s].preferred];
-      saturation[s] = 1;
+      flooded[s] = [];
     }
-    return { preferred, saturation };
+    return { preferred, flooded };
+  }
+  function noveltyFor(market, segName, effects) {
+    let pressure = 0;
+    for (const e of market.flooded[segName]) {
+      const sim = Math.max(0, cosine2(effects, e.effects));
+      pressure += sim * sim * e.weight;
+    }
+    return clamp2(1 - 0.55 * pressure, 0.3, 1);
+  }
+  function floodPressure(market, segName) {
+    return market.flooded[segName].reduce((a, e) => a + e.weight, 0);
   }
   function evalSegment(product, segName, market, brandRep2 = 0) {
     const seg = SEGMENTS[segName];
@@ -376,7 +389,7 @@ var PURITY = (() => {
     const purityOk = q.pur >= seg.purityFloor;
     if (!purityOk) warnings.push(`REJECTED \u2014 purity ${q.pur.toFixed(0)} below floor ${seg.purityFloor}`);
     if (riskFit < 0.25) warnings.push(`won't touch this toxicity (${q.tox.toFixed(0)})`);
-    const novelty = market.saturation[segName];
+    const novelty = noveltyFor(market, segName, product.effects);
     if (novelty < 0.7) warnings.push("market flooded with this profile");
     const core = purityOk ? effectFit * qualityFit * riskFit * novelty : 0;
     const priceMult = 1.6 - seg.elasticity;
@@ -396,25 +409,27 @@ var PURITY = (() => {
       warnings
     };
   }
-  function recordSale(market, segName, units = 15) {
+  function recordSale(market, segName, units, effects) {
     if (units <= 0) return;
-    const seg = SEGMENTS[segName];
-    const factor = Math.min(0.95, Math.pow(0.5, units / seg.appetite));
-    market.saturation[segName] = Math.max(0.3, market.saturation[segName] * factor);
-    for (const s in market.saturation) {
-      if (s !== segName) market.saturation[s] = Math.min(1, market.saturation[s] + 0.04);
+    const w = units / SEGMENTS[segName].appetite;
+    const list = market.flooded[segName];
+    const match = list.find((e) => cosine2(effects, e.effects) > 0.95);
+    if (match) match.weight += w;
+    else list.push({ effects: [...effects], weight: w });
+    if (list.length > 8) {
+      market.flooded[segName] = list.sort((a, b) => b.weight - a.weight).slice(0, 8);
     }
   }
   function tickMarket(market) {
-    for (const s in market.saturation) {
-      market.saturation[s] = Math.min(1, market.saturation[s] + 0.15);
+    for (const s in market.flooded) {
+      market.flooded[s] = market.flooded[s].map((e) => ({ effects: e.effects, weight: e.weight * 0.6 })).filter((e) => e.weight > 0.04);
     }
   }
   function shiftTrend(market) {
     for (const s in market.preferred) {
       market.preferred[s] = market.preferred[s].map((v) => clamp2(v + (Math.random() * 30 - 15), -100, 100));
     }
-    for (const s in market.saturation) market.saturation[s] = 1;
+    for (const s in market.flooded) market.flooded[s] = [];
   }
 
   // src/sim/naming.ts
@@ -821,6 +836,8 @@ var PURITY = (() => {
     recordSale,
     shiftTrend,
     tickMarket,
+    noveltyFor,
+    floodPressure,
     dealRisks,
     previewDeal,
     resolveDeal,

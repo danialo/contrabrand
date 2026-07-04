@@ -4,8 +4,8 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  SEGMENTS, archetypeRead, computeProduct, evalSegment, newMarket,
-  recordSale, shiftTrend, generateName, slangLine,
+  SEGMENTS, archetypeRead, computeProduct, evalSegment, newMarket, noveltyFor,
+  recordSale, shiftTrend, tickMarket, generateName, slangLine,
   type Product, type Recipe,
 } from "../src/sim";
 
@@ -203,32 +203,64 @@ describe("tuning finding: the Gravemilk hole (fixed by The Numb)", () => {
 describe("market memory: saturation and trend", () => {
   it("flooding scales with volume: dumping a full batch craters the price", () => {
     const m = newMarket();
-    const before = evalSegment(product(GUTTER), "Grinders", m);
-    recordSale(m, "Grinders", 60); // one bulk deal, whole batch
-    const after = evalSegment(product(GUTTER), "Grinders", m);
+    const p = product(GUTTER);
+    const before = evalSegment(p, "Grinders", m);
+    recordSale(m, "Grinders", 60, p.effects); // one bulk deal, whole batch
+    const after = evalSegment(p, "Grinders", m);
     expect(after.price).toBeLessThan(before.price * 0.85);   // ≥15% price drop from ONE dump
     expect(after.estUnits).toBeLessThan(before.estUnits);
   });
 
   it("dumping into a SMALL segment hits harder than into a big one", () => {
     const m = newMarket();
-    recordSale(m, "Grinders", 60);        // appetite 100
-    recordSale(m, "Wellness Crowd", 60);  // appetite 45
-    expect(m.saturation["Wellness Crowd"]).toBeLessThan(m.saturation["Grinders"]);
-    expect(m.saturation["Wellness Crowd"]).toBeLessThan(0.5); // > appetite's worth → cratered
+    const p = product(GUTTER);
+    recordSale(m, "Grinders", 60, p.effects);        // appetite 100
+    recordSale(m, "Wellness Crowd", 60, p.effects);  // appetite 45
+    expect(noveltyFor(m, "Wellness Crowd", p.effects))
+      .toBeLessThan(noveltyFor(m, "Grinders", p.effects));
+    expect(noveltyFor(m, "Wellness Crowd", p.effects)).toBeLessThan(0.5); // cratered
   });
 
   it("a small handoff barely moves the market", () => {
     const m = newMarket();
-    recordSale(m, "Grinders", 5);
-    expect(m.saturation["Grinders"]).toBeGreaterThanOrEqual(0.9);
+    const p = product(GUTTER);
+    recordSale(m, "Grinders", 5, p.effects);
+    expect(noveltyFor(m, "Grinders", p.effects)).toBeGreaterThanOrEqual(0.9);
   });
 
-  it("shiftTrend resets saturation", () => {
+  it("flooding is PER PROFILE: someone else's glut doesn't sour your unrelated product", () => {
+    // The playtest finding: two completely different lines both read "market flooded".
     const m = newMarket();
-    for (let i = 0; i < 4; i++) recordSale(m, "Grinders");
+    const upper = product(GUTTER);   // stimulant profile
+    const downer = product(LULL);    // sedative profile — near-orthogonal
+    recordSale(m, "Grinders", 80, upper.effects); // flood the segment with uppers
+    expect(noveltyFor(m, "Grinders", upper.effects)).toBeLessThan(0.7);      // uppers: flooded
+    expect(noveltyFor(m, "Grinders", downer.effects)).toBeGreaterThan(0.9);  // downers: fresh
+  });
+
+  it("similar-but-not-identical profiles share saturation (no dodge by tiny tweaks)", () => {
+    const m = newMarket();
+    const gutter = product(GUTTER);
+    const nearGutter = product(recipe({ "Spark Base": 60, "Chalk Dust": 40 }, "Rushed", 55, 30, 25));
+    recordSale(m, "Grinders", 80, gutter.effects);
+    expect(noveltyFor(m, "Grinders", nearGutter.effects)).toBeLessThan(0.75); // still competes
+  });
+
+  it("the cook clock recovers flooded profiles over time", () => {
+    const m = newMarket();
+    const p = product(GUTTER);
+    recordSale(m, "Grinders", 80, p.effects);
+    const flooded = noveltyFor(m, "Grinders", p.effects);
+    tickMarket(m); tickMarket(m); tickMarket(m);
+    expect(noveltyFor(m, "Grinders", p.effects)).toBeGreaterThan(flooded + 0.15);
+  });
+
+  it("shiftTrend clears the glut", () => {
+    const m = newMarket();
+    const p = product(GUTTER);
+    recordSale(m, "Grinders", 80, p.effects);
     shiftTrend(m);
-    expect(m.saturation["Grinders"]).toBe(1.0);
+    expect(noveltyFor(m, "Grinders", p.effects)).toBe(1.0);
   });
 });
 

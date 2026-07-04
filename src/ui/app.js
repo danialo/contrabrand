@@ -335,15 +335,16 @@
     if (state.cash < 150) return;
     state.cash -= 150;
     const streetBefore = { ...state.heatState.street };
-    const satBefore = { ...state.market.saturation };
+    const pressureBefore = {};
+    for (const s in DATA.segments) pressureBefore[s] = SIM.floodPressure(state.market, s);
     SIM.layLow(state.heatState);
     SIM.tickMarket(state.market);
     const cooled = Object.entries(streetBefore)
       .filter(([, v]) => v >= 1)
       .map(([s, v]) => `${s} ${v.toFixed(0)}→${state.heatState.street[s].toFixed(0)}`)
       .join(" · ");
-    const recovered = Object.entries(satBefore)
-      .filter(([, v]) => v < 0.95)
+    const recovered = Object.entries(pressureBefore)
+      .filter(([, v]) => v > 0.15)
       .map(([s]) => s).join(", ");
     $("flavor").textContent =
       (cooled ? `Laid low. Streets cooled: ${cooled}.` : "Laid low. The streets were already cold.") +
@@ -376,7 +377,7 @@
     });
 
     if (res.moved > 0) {
-      SIM.recordSale(state.market, segName, res.moved); // flooding scales with volume moved
+      SIM.recordSale(state.market, segName, res.moved, product.effects); // floods THIS profile
       const brandEvents = SIM.recordBrandSale(state.brands, brand, segName, {
         signature: SIM.signatureKey(currentRecipe()),
         size: state.deal.size,

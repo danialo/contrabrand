@@ -6,9 +6,13 @@ import type { Product } from "./process";
 
 export const BASE_VALUE = 26; // street base price anchor
 
+/** What a segment has recently been flooded WITH — profiles, not a single number. */
+export interface FloodEntry { effects: number[]; weight: number }
+
 export interface Market {
   preferred: Record<string, number[]>;
-  saturation: Record<string, number>;
+  /** per-segment memory of recent supply; novelty is computed against it per-product */
+  flooded: Record<string, FloodEntry[]>;
 }
 
 export interface SegmentEval {
@@ -35,12 +39,31 @@ export function cosine(a: readonly number[], b: readonly number[]): number {
 
 export function newMarket(): Market {
   const preferred: Record<string, number[]> = {};
-  const saturation: Record<string, number> = {};
+  const flooded: Record<string, FloodEntry[]> = {};
   for (const s in SEGMENTS) {
     preferred[s] = [...SEGMENTS[s].preferred];
-    saturation[s] = 1.0;
+    flooded[s] = [];
   }
-  return { preferred, saturation };
+  return { preferred, flooded };
+}
+
+/**
+ * Per-profile novelty (§2.4, playtest-driven): how fresh does THIS product feel to this
+ * segment, given what's recently flooded in? Similar profiles share saturation;
+ * an unrelated product is untouched by someone else's glut.
+ */
+export function noveltyFor(market: Market, segName: string, effects: readonly number[]): number {
+  let pressure = 0;
+  for (const e of market.flooded[segName]) {
+    const sim = Math.max(0, cosine(effects, e.effects));
+    pressure += sim * sim * e.weight; // sim² : only genuinely similar supply competes
+  }
+  return clamp(1 - 0.55 * pressure, 0.3, 1);
+}
+
+/** Total recent supply pressure in a segment (any profile) — for UI/reporting. */
+export function floodPressure(market: Market, segName: string): number {
+  return market.flooded[segName].reduce((a, e) => a + e.weight, 0);
 }
 
 export function evalSegment(product: Product, segName: string, market: Market, brandRep = 0): SegmentEval {
@@ -71,8 +94,8 @@ export function evalSegment(product: Product, segName: string, market: Market, b
   if (!purityOk) warnings.push(`REJECTED — purity ${q.pur.toFixed(0)} below floor ${seg.purityFloor}`);
   if (riskFit < 0.25) warnings.push(`won't touch this toxicity (${q.tox.toFixed(0)})`);
 
-  // "is this profile fresh or flooded?"
-  const novelty = market.saturation[segName];
+  // "is this profile fresh or flooded?" — computed against what ACTUALLY flooded in
+  const novelty = noveltyFor(market, segName, product.effects);
   if (novelty < 0.7) warnings.push("market flooded with this profile");
 
   const core = purityOk ? effectFit * qualityFit * riskFit * novelty : 0;
@@ -99,32 +122,36 @@ export function evalSegment(product: Product, segName: string, market: Market, b
 }
 
 /**
- * Selling floods the segment IN PROPORTION TO VOLUME vs its appetite — dumping a
- * full batch in one bulk deal craters the market; a small handoff barely ticks it.
- * Selling one appetite's worth halves novelty. Other segments slowly recover.
+ * Selling floods the segment with THIS PROFILE, in proportion to volume vs appetite —
+ * dumping a full batch craters the market for products like it; an unrelated product
+ * in the same segment is untouched.
  */
-export function recordSale(market: Market, segName: string, units = 15): void {
+export function recordSale(market: Market, segName: string, units: number, effects: readonly number[]): void {
   if (units <= 0) return; // a failed deal moved nothing — nothing floods
-  const seg = SEGMENTS[segName];
-  const factor = Math.min(0.95, Math.pow(0.5, units / seg.appetite));
-  market.saturation[segName] = Math.max(0.3, market.saturation[segName] * factor);
-  for (const s in market.saturation) {
-    if (s !== segName) market.saturation[s] = Math.min(1, market.saturation[s] + 0.04);
+  const w = units / SEGMENTS[segName].appetite;
+  const list = market.flooded[segName];
+  const match = list.find(e => cosine(effects, e.effects) > 0.95);
+  if (match) match.weight += w;
+  else list.push({ effects: [...effects], weight: w });
+  if (list.length > 8) {
+    market.flooded[segName] = list.sort((a, b) => b.weight - a.weight).slice(0, 8);
   }
 }
 
 /** The cook clock (§4.7.4): flooded markets digest supply and recover each tick. */
 export function tickMarket(market: Market): void {
-  for (const s in market.saturation) {
-    market.saturation[s] = Math.min(1, market.saturation[s] + 0.15);
+  for (const s in market.flooded) {
+    market.flooded[s] = market.flooded[s]
+      .map(e => ({ effects: e.effects, weight: e.weight * 0.6 }))
+      .filter(e => e.weight > 0.04);
   }
 }
 
-/** The street's tastes shift; saturation resets. */
+/** The street's tastes shift; the glut clears with them. */
 export function shiftTrend(market: Market): void {
   for (const s in market.preferred) {
     market.preferred[s] = market.preferred[s].map(v =>
       clamp(v + (Math.random() * 30 - 15), -100, 100));
   }
-  for (const s in market.saturation) market.saturation[s] = 1.0;
+  for (const s in market.flooded) market.flooded[s] = [];
 }

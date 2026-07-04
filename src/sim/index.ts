@@ -16,7 +16,7 @@ import { INGREDIENTS, QKEYS } from "./ingredients";
 import { SEGMENTS } from "./segments";
 import { ARCHETYPES, archetypeRead } from "./archetypes";
 import { computeProduct } from "./process";
-import { evalSegment, newMarket, recordSale, shiftTrend, tickMarket } from "./market";
+import { evalSegment, floodPressure, newMarket, noveltyFor, recordSale, shiftTrend, tickMarket } from "./market";
 import { generateName, slangLine, streetRead } from "./naming";
 import { BUYERS, DEAL_SIZES, LOCATIONS, dealRisks, previewDeal, resolveDeal } from "./exposure";
 import {
@@ -34,7 +34,8 @@ export const DATA = {
 };
 export const SIM = {
   QKEYS, computeProduct, evalSegment, archetypeRead, streetRead,
-  newMarket, recordSale, shiftTrend, tickMarket, dealRisks, previewDeal, resolveDeal,
+  newMarket, recordSale, shiftTrend, tickMarket, noveltyFor, floodPressure,
+  dealRisks, previewDeal, resolveDeal,
   TIER_NAMES, newHeat, applyDeal, cookTick, layLow, heatExposure,
   caseStrength, caseTier, raidCheck, applyRaid, signatureKey,
   newBrandBook, recordBrandSale, brandRep, brandFame, streetName, burnBrand,
