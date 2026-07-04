@@ -11,7 +11,7 @@
     actual: null,          // last rolled batch (null until Run Batch)
     genName: null,
     notebook: [],
-    saleCounts: {},        // `${brand}|${segment}` → n, feeds slang stub + fame
+    brands: SIM.newBrandBook(), // M2-lite: the market remembers your product
     deal: { location: "Street Corner", buyer: "New Face", size: "Normal" },
     heatState: SIM.newHeat(), // §4.7 — three pools, three clocks
     prevTier: 0,
@@ -105,8 +105,10 @@
     const box = $("segments");
     box.innerHTML = "";
     if (!product) return;
+    const curBrand = $("brandName").value || state.genName || "";
     for (const segName in DATA.segments) {
-      const r = SIM.evalSegment(product, segName, state.market);
+      const rep = SIM.brandRep(state.brands, curBrand, segName);
+      const r = SIM.evalSegment(product, segName, state.market, rep);
       const div = document.createElement("div");
       div.className = "seg";
       const fits = `effect ${(r.effectFit * 100).toFixed(0)}% · quality ${(r.qualityFit * 100).toFixed(0)}% · ` +
@@ -126,6 +128,11 @@
       const heatMod = SIM.heatExposure(state.heatState, segName);
       if (heatMod >= 1) {
         dealLine += `<div class="warn">street heat ${localHeat.toFixed(0)} → +${heatMod.toFixed(0)} exposure here</div>`;
+      }
+      if (rep > 0) {
+        const slang = SIM.streetName(state.brands, curBrand, segName);
+        dealLine += `<div class="archline">brand rep ${rep.toFixed(0)}` +
+          (slang ? ` · they call it “${slang}”` : "") + `</div>`;
       }
       div.innerHTML = `<h3>${segName}</h3><div class="fits">${fits}</div><div>${money}</div>` + dealLine +
         r.warnings.map(w => `<div class="warn">⚠ ${w}</div>`).join("");
@@ -154,9 +161,7 @@
   fillDealSelect("dealSize", DATA.dealSizes, "size");
 
   function brandFame(brand) {
-    let total = 0;
-    for (const k in state.saleCounts) if (k.startsWith(brand + "|")) total += state.saleCounts[k];
-    return Math.min(12, total * 2);
+    return SIM.brandFame(state.brands, brand);
   }
 
   function renderDealHint() {
@@ -263,7 +268,19 @@
     renderDealHint();
   }
 
-  $("brandName").addEventListener("input", () => ($("brandName").dataset.auto = "0"));
+  $("brandName").addEventListener("input", () => { $("brandName").dataset.auto = "0"; refresh(true); });
+
+  $("burnBrand").addEventListener("click", () => {
+    const brand = $("brandName").value || state.genName;
+    if (!brand) return;
+    if (SIM.burnBrand(state.brands, brand)) {
+      $("flavor").textContent =
+        `“${brand}” is dead. The rep, the fame, the street names — gone. The case file it built is not.`;
+    } else {
+      $("flavor").textContent = `“${brand}” has no reputation to burn.`;
+    }
+    refresh(true);
+  });
   $("reroll").addEventListener("click", () => {
     const expected = SIM.computeProduct(currentRecipe(), false);
     if (!expected) return;
@@ -348,10 +365,12 @@
 
     if (res.moved > 0) {
       SIM.recordSale(state.market, segName, res.moved); // flooding scales with volume moved
-      const key = brand + "|" + segName;
-      state.saleCounts[key] = (state.saleCounts[key] || 0) + 1;
-      const line = NAMES.slang(brand, segName, state.saleCounts[key]);
-      if (line) res.read.push(line);
+      const brandEvents = SIM.recordBrandSale(state.brands, brand, segName, {
+        signature: SIM.signatureKey(currentRecipe()),
+        size: state.deal.size,
+        moved: res.moved,
+      });
+      res.read.push(...brandEvents);
     }
 
     state.sales.unshift({
@@ -385,8 +404,9 @@
     const expected = SIM.computeProduct(currentRecipe(), false);
     const a = state.actual, q = a.quality;
     let bestSeg = "—", bestMargin = -1;
+    const nbBrand = $("brandName").value || state.genName || "";
     for (const s in DATA.segments) {
-      const r = SIM.evalSegment(a, s, state.market);
+      const r = SIM.evalSegment(a, s, state.market, SIM.brandRep(state.brands, nbBrand, s));
       if (r.purityOk && r.revenue > 0 && r.marginPct > bestMargin) { bestMargin = r.marginPct; bestSeg = `${s} (${r.marginPct}%)`; }
     }
     const arch = SIM.archetypeRead(a);

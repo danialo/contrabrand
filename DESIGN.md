@@ -1,11 +1,12 @@
 # PURITY — Design Doc (v0.9)
 
-> **STATUS: M1.5 Heat Consumption live** (`src/ui/index.html`) — §4.7 built at minimal
-> scope: three pools, signature linking, the cook clock, Lay Low, tier ladder, raids as
-> setbacks. Playable question in test: *can I get greedy, feel the pressure rise, choose
-> to cool down, and recover from overreach without feeling randomly punished?* One spec
-> deviation: `case = √(evidence · identity)` (geometric mean) instead of the raw product —
-> normalized and reachable; thresholds stay 10/25/50/80.
+> **STATUS: M2-lite Market Memory live** (`src/ui/index.html`) — M1.5 heat passed its
+> career playtest; brand is now real: per-segment reputation with loyalty-scaled price
+> premium (§2.4 brand_fit implemented), repeat-buyer pull, bulk dilution,
+> self-counterfeit damage, street-name mutation, and 🔥 burn-brand as the §4.7.6 valve.
+> **The central engine is closed and under test: the same consistency that builds the
+> brand builds the case.** Playable question: *do I feel the pull to stay consistent for
+> the premium while watching the file thicken — and does burning my own brand hurt?*
 
 *Working title. A production-first drug-manufacturing simulation.*
 

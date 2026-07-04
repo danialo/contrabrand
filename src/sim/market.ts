@@ -43,11 +43,16 @@ export function newMarket(): Market {
   return { preferred, saturation };
 }
 
-export function evalSegment(product: Product, segName: string, market: Market): SegmentEval {
+export function evalSegment(product: Product, segName: string, market: Market, brandRep = 0): SegmentEval {
   const seg = SEGMENTS[segName];
   const pref = market.preferred[segName];
   const q = product.quality;
   const warnings: string[] = [];
+
+  // "do they trust/recognize it?" — brand_fit (§2.4), the last stub factor made real.
+  // Loyalty-scaled: rep is worth a fortune to Connoisseurs, pocket change to Grinders.
+  const brandFit = 1 + seg.loyalty * (brandRep / 100) * 0.5;      // price premium ≤ +50%
+  const brandPull = 1 + seg.loyalty * (brandRep / 100) * 0.3;     // repeat-buyer demand ≤ +30%
 
   // "does this feel like what they want?"
   const effectFit = Math.max(0, cosine(product.effects, pref));
@@ -78,9 +83,9 @@ export function evalSegment(product: Product, segName: string, market: Market): 
   const priceMult = 1.6 - seg.elasticity;
   const price = purityOk
     ? BASE_VALUE * priceMult * (0.55 + 0.9 * effectFit * qualityFit * riskFit)
-      * (0.6 + q.pot / 125) * (0.4 + 0.6 * novelty)
+      * (0.6 + q.pot / 125) * (0.4 + 0.6 * novelty) * brandFit
     : 0;
-  const estUnits = Math.round(seg.appetite * core);
+  const estUnits = Math.round(seg.appetite * core * brandPull);
   const margin = price > 0 ? (price - product.unitCost) / price : 0;
 
   return {
