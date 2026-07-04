@@ -285,7 +285,7 @@
     state.heat.identity += res.heatDelta.identity;
 
     if (res.moved > 0) {
-      SIM.recordSale(state.market, segName); // only moved product floods the market
+      SIM.recordSale(state.market, segName, res.moved); // flooding scales with volume moved
       const key = brand + "|" + segName;
       state.saleCounts[key] = (state.saleCounts[key] || 0) + 1;
       const line = NAMES.slang(brand, segName, state.saleCounts[key]);
