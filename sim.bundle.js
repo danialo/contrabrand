@@ -42,6 +42,9 @@ var PURITY = (() => {
     applyRaid: () => applyRaid,
     archetypeRead: () => archetypeRead,
     blend: () => blend,
+    brandFame: () => brandFame,
+    brandRep: () => brandRep,
+    burnBrand: () => burnBrand,
     caseStrength: () => caseStrength,
     caseTier: () => caseTier,
     computeProduct: () => computeProduct,
@@ -53,16 +56,19 @@ var PURITY = (() => {
     generateName: () => generateName,
     heatExposure: () => heatExposure,
     layLow: () => layLow,
+    newBrandBook: () => newBrandBook,
     newHeat: () => newHeat,
     newMarket: () => newMarket,
     previewDeal: () => previewDeal,
     raidCheck: () => raidCheck,
     ratios: () => ratios,
+    recordBrandSale: () => recordBrandSale,
     recordSale: () => recordSale,
     resolveDeal: () => resolveDeal,
     shiftTrend: () => shiftTrend,
     signatureKey: () => signatureKey,
     slangLine: () => slangLine,
+    streetName: () => streetName,
     streetRead: () => streetRead,
     tickMarket: () => tickMarket
   });
@@ -353,11 +359,13 @@ var PURITY = (() => {
     }
     return { preferred, saturation };
   }
-  function evalSegment(product, segName, market) {
+  function evalSegment(product, segName, market, brandRep2 = 0) {
     const seg = SEGMENTS[segName];
     const pref = market.preferred[segName];
     const q = product.quality;
     const warnings = [];
+    const brandFit = 1 + seg.loyalty * (brandRep2 / 100) * 0.5;
+    const brandPull = 1 + seg.loyalty * (brandRep2 / 100) * 0.3;
     const effectFit = Math.max(0, cosine2(product.effects, pref));
     let qualityFit = 0;
     for (const k in seg.weights) {
@@ -372,8 +380,8 @@ var PURITY = (() => {
     if (novelty < 0.7) warnings.push("market flooded with this profile");
     const core = purityOk ? effectFit * qualityFit * riskFit * novelty : 0;
     const priceMult = 1.6 - seg.elasticity;
-    const price = purityOk ? BASE_VALUE * priceMult * (0.55 + 0.9 * effectFit * qualityFit * riskFit) * (0.6 + q.pot / 125) * (0.4 + 0.6 * novelty) : 0;
-    const estUnits = Math.round(seg.appetite * core);
+    const price = purityOk ? BASE_VALUE * priceMult * (0.55 + 0.9 * effectFit * qualityFit * riskFit) * (0.6 + q.pot / 125) * (0.4 + 0.6 * novelty) * brandFit : 0;
+    const estUnits = Math.round(seg.appetite * core * brandPull);
     const margin = price > 0 ? (price - product.unitCost) / price : 0;
     return {
       effectFit,
@@ -718,6 +726,81 @@ var PURITY = (() => {
     heat.seizuresBySignature = {};
   }
 
+  // src/sim/brand.ts
+  function newBrandBook() {
+    return {};
+  }
+  function brandRep(book, name, seg) {
+    const b = book[name];
+    return b && !b.retired ? b.rep[seg] ?? 0 : 0;
+  }
+  function brandFame(book, name) {
+    const b = book[name];
+    return b && !b.retired ? Math.min(15, Math.floor(b.totalSales * 1.5)) : 0;
+  }
+  function streetName(book, name, seg) {
+    const b = book[name];
+    return b && !b.retired ? b.streetNames[seg] ?? null : null;
+  }
+  var cap2 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  function shortBase(name) {
+    const words = name.trim().split(/\s+/);
+    if (words.length > 1) return words[words.length - 1];
+    const w = words[0];
+    return w.length > 6 ? cap2(w.slice(-4)) : w;
+  }
+  var SLANG = {
+    "Connoisseurs": (b) => `The ${b}`,
+    "Grinders": (b) => b.endsWith("s") ? b : `${b}ies`,
+    "Wellness Crowd": (b) => `Soft ${b}`,
+    "The Desperate": (b) => `Street ${b}`,
+    "The Numb": (b) => `${b} Sleep`
+  };
+  function recordBrandSale(book, name, seg, opts) {
+    if (opts.moved <= 0) return [];
+    const events = [];
+    let b = book[name];
+    if (!b || b.retired) {
+      b = book[name] = {
+        signature: opts.signature,
+        totalSales: 0,
+        rep: {},
+        perSegSales: {},
+        streetNames: {},
+        retired: false
+      };
+    }
+    if (opts.signature !== b.signature) {
+      const before = b.rep[seg] ?? 0;
+      b.rep[seg] = Math.max(0, before - 8);
+      if (before > 10) events.push(`Buyers noticed "${name}" isn't the same stuff. Word spreads \u2014 rep took a hit.`);
+    } else {
+      const growth = opts.size === "Bulk" ? 1 : opts.size === "Small" ? 4 : 3;
+      b.rep[seg] = Math.min(100, (b.rep[seg] ?? 0) + growth);
+      if (opts.size === "Bulk" && b.rep[seg] > 40) {
+        b.rep[seg] -= 2;
+        events.push(`"${name}" is getting easy to find. Bulk moves dilute the mystique.`);
+      }
+    }
+    b.totalSales++;
+    b.perSegSales[seg] = (b.perSegSales[seg] ?? 0) + 1;
+    if (b.perSegSales[seg] === 3 && !b.streetNames[seg]) {
+      const slang = (SLANG[seg] ?? ((x) => x))(shortBase(name));
+      b.streetNames[seg] = slang;
+      events.push(`${seg} have started calling it "${slang}." They ask for it by name now.`);
+    }
+    if (b.totalSales === 6) {
+      events.push(`Police reports are tracking a new "${name.toLowerCase()}-type" compound.`);
+    }
+    return events;
+  }
+  function burnBrand(book, name) {
+    const b = book[name];
+    if (!b || b.retired) return false;
+    b.retired = true;
+    return true;
+  }
+
   // src/sim/index.ts
   var DATA = {
     ingredients: INGREDIENTS,
@@ -750,7 +833,13 @@ var PURITY = (() => {
     caseTier,
     raidCheck,
     applyRaid,
-    signatureKey
+    signatureKey,
+    newBrandBook,
+    recordBrandSale,
+    brandRep,
+    brandFame,
+    streetName,
+    burnBrand
   };
   var NAMES = { generate: generateName, slang: slangLine };
   return __toCommonJS(index_exports);
