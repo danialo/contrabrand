@@ -11,6 +11,7 @@ export * from "./naming";
 export * from "./exposure";
 export * from "./heat";
 export * from "./brand";
+export * from "./clock";
 
 import { INGREDIENTS, QKEYS } from "./ingredients";
 import { SEGMENTS } from "./segments";
@@ -27,6 +28,7 @@ import {
   brandAnchor, brandFame, brandRep, burnBrand, driftDistance, lineageName,
   newBrandBook, recordBrandSale, repMultiplier, streetName,
 } from "./brand";
+import { DEALS_PER_DAY, dayTick, dealTick, newClock } from "./clock";
 
 // --- Compatibility shims for the vanilla sandbox UI (src/ui/app.js).
 // The UI predates the TS extraction and consumes DATA/SIM/NAMES globals;
@@ -43,5 +45,6 @@ export const SIM = {
   caseStrength, caseTier, raidCheck, applyRaid, signatureKey,
   newBrandBook, recordBrandSale, brandRep, brandFame, streetName, burnBrand,
   brandAnchor, driftDistance, repMultiplier, lineageName,
+  DEALS_PER_DAY, newClock, dealTick, dayTick,
 };
 export const NAMES = { generate: generateName, slang: slangLine };

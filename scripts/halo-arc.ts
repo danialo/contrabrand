@@ -5,9 +5,9 @@
 
 import {
   applyDeal, applyRaid, brandAnchor, brandFame, brandRep, burnBrand, caseStrength,
-  caseTier, computeProduct, cookTick, driftDistance, evalSegment, heatExposure,
-  layLow, lineageName, newBrandBook, newHeat, newMarket, noveltyFor, raidCheck,
-  recordBrandSale, recordSale, repMultiplier, resolveDeal, signatureKey, tickMarket,
+  caseTier, computeProduct, dayTick, dealTick, driftDistance, evalSegment, heatExposure,
+  layLow, lineageName, newBrandBook, newClock, newHeat, newMarket, noveltyFor, raidCheck,
+  recordBrandSale, recordSale, repMultiplier, resolveDeal, signatureKey,
   TIER_NAMES, type Recipe,
 } from "../src/sim";
 
@@ -22,7 +22,8 @@ const recipe = (a: Record<string, number>, mode: Recipe["mode"], i = 50, c = 50,
 const market = newMarket();
 const heat = newHeat();
 const book = newBrandBook();
-let cash = 1500, stock = 0, day = 0;
+const clock = newClock();
+let cash = 1500, stock = 0;
 let currentRecipe = recipe({ "Velvet Binder": 50, "Glass Bloom": 50 }, "Attended", 40, 85);
 let brand = "Halo";
 let product = computeProduct(currentRecipe, false)!; // deterministic batches for audit
@@ -32,15 +33,13 @@ const CLEAN = () => 0.99;
 const log = (s: string) => console.log(s);
 
 function cook(forceRaidRoll?: number) {
-  day++;
-  cookTick(heat);
-  tickMarket(market);
+  dayTick(clock, heat, market);
   if (raidCheck(heat, forceRaidRoll !== undefined ? () => forceRaidRoll : () => 0.99)) {
     const fine = Math.max(200, Math.round(cash * 0.25));
     cash -= fine; stock = 0;
     const before = { e: heat.evidence, i: heat.identity, t: caseTier(heat) };
     applyRaid(heat);
-    log(`  🚨 RAID day ${day}: fine $${fine} · evidence ${before.e.toFixed(0)}→${heat.evidence} · identity ${before.i.toFixed(0)}→${heat.identity} · tier ${before.t}→${caseTier(heat)}`);
+    log(`  🚨 RAID day ${clock.day}: fine $${fine} · evidence ${before.e.toFixed(0)}→${heat.evidence} · identity ${before.i.toFixed(0)}→${heat.identity} · tier ${before.t}→${caseTier(heat)}`);
     return false;
   }
   product = computeProduct(currentRecipe, false)!;
@@ -72,6 +71,7 @@ function sell(seg: string, loc: string, buyer: string, size: string, rng: () => 
     fame: brandFame(book, brand), trace: product.trace,
     linkScale: inFam ? Math.max(0.4, 1 - drift * 2) : 1,
   });
+  dealTick(clock, heat, market); // deals cost time now (M2.5a)
   return { r, res, rep, drift };
 }
 
@@ -152,4 +152,4 @@ cook();
 const nb = sell("Wellness Crowd", "Suburban? no — Club Bathroom".includes("x") ? "Club Bathroom" : "Club Bathroom", "New Face", "Small", CLEAN);
 if (nb) log(`  new line: ${nb.res.moved}u @$${nb.r.price} · rep 0 · novelty ${(nb.r.novelty * 100).toFixed(0)}% · evidence still ${heat.evidence}`);
 log(`  ${status()}`);
-log(`\nDays elapsed (cook clock): ${day} — never shown to the player.`);
+log(`\nDays elapsed: ${clock.day} (now shown in the action bar).`);

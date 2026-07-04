@@ -134,7 +134,11 @@ export function recordBrandSale(
     b.rep[seg] = Math.max(0, before - 8);
     if (before > 10) events.push(`Buyers noticed "${name}" isn't the same stuff. Word spreads — rep took a hit.`);
   } else {
-    const base = opts.size === "Bulk" ? 1 : opts.size === "Small" ? 4 : 3;
+    // Volume-fair rep (playtest finding S2): equity follows UNITS MOVED, not transaction
+    // count — splitting a batch into micro-sales earns the same rep as honest sales.
+    // Cap at 20u/sale worth; style mirrors deal size (retail builds mystique, bulk doesn't).
+    const styleMult = opts.size === "Bulk" ? 1 / 3 : opts.size === "Small" ? 4 / 3 : 1;
+    const base = Math.min(6, opts.moved * 0.3) * styleMult;
     const growth = drift >= DRIFT_SAME ? base * 0.5 : base; // variants build equity slower
     b.rep[seg] = Math.min(100, (b.rep[seg] ?? 0) + growth);
     if (drift >= DRIFT_SAME) {

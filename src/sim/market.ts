@@ -94,11 +94,15 @@ export function evalSegment(product: Product, segName: string, market: Market, b
   if (!purityOk) warnings.push(`REJECTED — purity ${q.pur.toFixed(0)} below floor ${seg.purityFloor}`);
   if (riskFit < 0.25) warnings.push(`won't touch this toxicity (${q.tox.toFixed(0)})`);
 
-  // "is this profile fresh or flooded?" — computed against what ACTUALLY flooded in
+  // "is this profile fresh or flooded?" — computed against what ACTUALLY flooded in.
+  // Playtest finding S3: flooding must eventually mean NO SALE, not a smaller premium
+  // sale forever. Below the glut threshold the segment stops buying until it digests.
   const novelty = noveltyFor(market, segName, product.effects);
-  if (novelty < 0.7) warnings.push("market flooded with this profile");
+  const glutted = novelty < 0.35;
+  if (glutted) warnings.push("GLUTTED — they've stopped buying this profile until the market digests");
+  else if (novelty < 0.7) warnings.push("market flooded with this profile");
 
-  const core = purityOk ? effectFit * qualityFit * riskFit * novelty : 0;
+  const core = purityOk && !glutted ? effectFit * qualityFit * riskFit * novelty : 0;
 
   // "can/will they pay?" — elasticity as a price multiplier. Saturation sags the
   // CLEARING PRICE too (§2.4), not just unit demand: a flooded profile pays less,

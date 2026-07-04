@@ -27,6 +27,7 @@ var PURITY = (() => {
     BASE_VALUE: () => BASE_VALUE,
     BUYERS: () => BUYERS,
     DATA: () => DATA,
+    DEALS_PER_DAY: () => DEALS_PER_DAY,
     DEAL_SIZES: () => DEAL_SIZES,
     DRIFT_FAMILY: () => DRIFT_FAMILY,
     DRIFT_SAME: () => DRIFT_SAME,
@@ -54,7 +55,9 @@ var PURITY = (() => {
     conspicuousness: () => conspicuousness,
     cookTick: () => cookTick,
     cosine: () => cosine2,
+    dayTick: () => dayTick,
     dealRisks: () => dealRisks,
+    dealTick: () => dealTick,
     driftDistance: () => driftDistance,
     evalSegment: () => evalSegment,
     floodPressure: () => floodPressure,
@@ -63,6 +66,7 @@ var PURITY = (() => {
     layLow: () => layLow,
     lineageName: () => lineageName,
     newBrandBook: () => newBrandBook,
+    newClock: () => newClock,
     newHeat: () => newHeat,
     newMarket: () => newMarket,
     noveltyFor: () => noveltyFor,
@@ -396,8 +400,10 @@ var PURITY = (() => {
     if (!purityOk) warnings.push(`REJECTED \u2014 purity ${q.pur.toFixed(0)} below floor ${seg.purityFloor}`);
     if (riskFit < 0.25) warnings.push(`won't touch this toxicity (${q.tox.toFixed(0)})`);
     const novelty = noveltyFor(market, segName, product.effects);
-    if (novelty < 0.7) warnings.push("market flooded with this profile");
-    const core = purityOk ? effectFit * qualityFit * riskFit * novelty : 0;
+    const glutted = novelty < 0.35;
+    if (glutted) warnings.push("GLUTTED \u2014 they've stopped buying this profile until the market digests");
+    else if (novelty < 0.7) warnings.push("market flooded with this profile");
+    const core = purityOk && !glutted ? effectFit * qualityFit * riskFit * novelty : 0;
     const priceMult = 1.6 - seg.elasticity;
     const price = purityOk ? BASE_VALUE * priceMult * (0.55 + 0.9 * effectFit * qualityFit * riskFit) * (0.6 + q.pot / 125) * (0.4 + 0.6 * novelty) * brandFit : 0;
     const estUnits = Math.round(seg.appetite * core * brandPull);
@@ -837,7 +843,8 @@ var PURITY = (() => {
       b.rep[seg] = Math.max(0, before - 8);
       if (before > 10) events.push(`Buyers noticed "${name}" isn't the same stuff. Word spreads \u2014 rep took a hit.`);
     } else {
-      const base = opts.size === "Bulk" ? 1 : opts.size === "Small" ? 4 : 3;
+      const styleMult = opts.size === "Bulk" ? 1 / 3 : opts.size === "Small" ? 4 / 3 : 1;
+      const base = Math.min(6, opts.moved * 0.3) * styleMult;
       const growth = drift >= DRIFT_SAME ? base * 0.5 : base;
       b.rep[seg] = Math.min(100, (b.rep[seg] ?? 0) + growth);
       if (drift >= DRIFT_SAME) {
@@ -869,6 +876,29 @@ var PURITY = (() => {
     if (!b || b.retired) return false;
     b.retired = true;
     return true;
+  }
+
+  // src/sim/clock.ts
+  var DEALS_PER_DAY = 3;
+  function newClock() {
+    return { day: 1, dealsToday: 0 };
+  }
+  function rollDay(clock, heat, market) {
+    clock.day++;
+    clock.dealsToday = 0;
+    cookTick(heat);
+    tickMarket(market);
+  }
+  function dealTick(clock, heat, market) {
+    clock.dealsToday++;
+    if (clock.dealsToday >= DEALS_PER_DAY) {
+      rollDay(clock, heat, market);
+      return true;
+    }
+    return false;
+  }
+  function dayTick(clock, heat, market) {
+    rollDay(clock, heat, market);
   }
 
   // src/sim/index.ts
@@ -915,7 +945,11 @@ var PURITY = (() => {
     brandAnchor,
     driftDistance,
     repMultiplier,
-    lineageName
+    lineageName,
+    DEALS_PER_DAY,
+    newClock,
+    dealTick,
+    dayTick
   };
   var NAMES = { generate: generateName, slang: slangLine };
   return __toCommonJS(index_exports);

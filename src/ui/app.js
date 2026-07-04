@@ -14,6 +14,7 @@
     brands: SIM.newBrandBook(), // M2-lite: the market remembers your product
     deal: { location: "Street Corner", buyer: "New Face", size: "Normal" },
     heatState: SIM.newHeat(), // §4.7 — three pools, three clocks
+    clock: SIM.newClock(),    // M2.5a — deals cost time; days are when the world moves
     prevTier: 0,
     sales: [],
     stock: 0,   // units remaining in the current rolled batch
@@ -218,6 +219,7 @@
       `<span class="dim">(case ${SIM.caseStrength(h).toFixed(0)}) · ` +
       `evidence ${h.evidence.toFixed(0)} · identity ${h.identity.toFixed(0)}</span>`;
     $("wallet").innerHTML =
+      `Day ${state.clock.day} <span class="dim">(${state.clock.dealsToday}/${SIM.DEALS_PER_DAY} deals)</span> · ` +
       `&#128176; $${state.cash.toLocaleString()} &nbsp; &#128230; ` +
       (state.actual ? `${state.stock}u in stock` : `no batch cooked`);
     $("layLow").disabled = state.cash < 150;
@@ -331,10 +333,9 @@
         `Can't afford this cook — $${cookCost.toLocaleString()} needed, $${state.cash.toLocaleString()} on hand. Shrink the batch or cheapen the recipe.`;
       return;
     }
-    // The cook clock (§4.7.4): time passes — streets cool, markets digest, and if
+    // The cook clock (§4.7.4): a full day passes — streets cool, markets digest, and if
     // there's a warrant out, cooking is when they hit the lab.
-    SIM.cookTick(state.heatState);
-    SIM.tickMarket(state.market);
+    SIM.dayTick(state.clock, state.heatState, state.market);
     if (SIM.raidCheck(state.heatState)) {
       const fine = Math.max(200, Math.round(state.cash * 0.25));
       state.cash = Math.max(0, state.cash - fine);
@@ -371,7 +372,7 @@
     const pressureBefore = {};
     for (const s in DATA.segments) pressureBefore[s] = SIM.floodPressure(state.market, s);
     SIM.layLow(state.heatState);
-    SIM.tickMarket(state.market);
+    SIM.dayTick(state.clock, state.heatState, state.market);
     const cooled = Object.entries(streetBefore)
       .filter(([, v]) => v >= 1)
       .map(([s, v]) => `${s} ${v.toFixed(0)}→${state.heatState.street[s].toFixed(0)}`)
@@ -422,6 +423,11 @@
         moved: res.moved,
       });
       res.read.push(...brandEvents);
+    }
+
+    // deals cost time (M2.5a): every handoff — clean or blown — burns part of the day
+    if (SIM.dealTick(state.clock, state.heatState, state.market)) {
+      res.read.push(`The day turns — Day ${state.clock.day}. Streets cool a little; markets digest.`);
     }
 
     state.sales.unshift({
