@@ -13,7 +13,8 @@
     notebook: [],
     saleCounts: {},        // `${brand}|${segment}` → n, feeds slang stub + fame
     deal: { location: "Street Corner", buyer: "New Face", size: "Normal" },
-    heat: { street: 0, evidence: 0, identity: 0 }, // stub totals — §4.7 consumes these later
+    heatState: SIM.newHeat(), // §4.7 — three pools, three clocks
+    prevTier: 0,
     sales: [],
     stock: 0,   // units remaining in the current rolled batch
     cash: 1500, // the bankroll — cooking SPENDS, selling earns; a seized batch is sunk cost
@@ -121,6 +122,11 @@
         dealLine = `<div class="dim">this deal (${state.deal.size}): ~${pv.brought}u @ $${pv.unitPrice.toFixed(2)}/u` +
           (pv.stockLimited ? ` <span class="warn">(stock-limited, wanted ${pv.demandUnits}u)</span>` : "") + `</div>`;
       }
+      const localHeat = state.heatState.street[segName] ?? 0;
+      const heatMod = SIM.heatExposure(state.heatState, segName);
+      if (heatMod >= 1) {
+        dealLine += `<div class="warn">street heat ${localHeat.toFixed(0)} → +${heatMod.toFixed(0)} exposure here</div>`;
+      }
       div.innerHTML = `<h3>${segName}</h3><div class="fits">${fits}</div><div>${money}</div>` + dealLine +
         r.warnings.map(w => `<div class="warn">⚠ ${w}</div>`).join("");
       const btn = document.createElement("button");
@@ -167,12 +173,31 @@
   }
 
   function renderHeat() {
-    const h = state.heat;
-    $("heatStub").textContent =
-      `heat Δ so far — street ${h.street} · evidence ${h.evidence} · identity ${h.identity}`;
+    const h = state.heatState;
+    const tier = SIM.caseTier(h);
+    const tierColor = tier >= 3 ? "#e07a5f" : tier >= 1 ? "#e8c66a" : "#7ed07e";
+    $("heatStub").innerHTML =
+      `<b style="color:${tierColor}">${SIM.TIER_NAMES[tier]}</b> ` +
+      `<span class="dim">(case ${SIM.caseStrength(h).toFixed(0)}) · ` +
+      `evidence ${h.evidence.toFixed(0)} · identity ${h.identity.toFixed(0)}</span>`;
     $("wallet").innerHTML =
       `&#128176; $${state.cash.toLocaleString()} &nbsp; &#128230; ` +
       (state.actual ? `${state.stock}u in stock` : `no batch cooked`);
+    $("layLow").disabled = state.cash < 150;
+  }
+
+  function announceTier() {
+    const tier = SIM.caseTier(state.heatState);
+    if (tier > state.prevTier) {
+      const lines = [
+        "", "The precinct has a name for your product now.",
+        "Word is someone's asking questions. New faces feel too eager.",
+        "You're being watched. Every handoff feels heavier.",
+        "They have a warrant. The next cook might get a knock.",
+      ];
+      $("flavor").textContent = `⚠ ${SIM.TIER_NAMES[tier]}: ${lines[tier]}`;
+    }
+    state.prevTier = tier;
   }
 
   function renderSaleResult(res, brand, segName) {
@@ -256,6 +281,28 @@
         `Can't afford this cook — $${cookCost.toLocaleString()} needed, $${state.cash.toLocaleString()} on hand. Shrink the batch or cheapen the recipe.`;
       return;
     }
+    // The cook clock (§4.7.4): time passes — streets cool, markets digest, and if
+    // there's a warrant out, cooking is when they hit the lab.
+    SIM.cookTick(state.heatState);
+    SIM.tickMarket(state.market);
+    if (SIM.raidCheck(state.heatState)) {
+      const fine = Math.max(200, Math.round(state.cash * 0.25));
+      state.cash = Math.max(0, state.cash - fine);
+      state.stock = 0;
+      state.actual = null;
+      SIM.applyRaid(state.heatState);
+      state.prevTier = SIM.caseTier(state.heatState);
+      $("saleResultWrap").style.display = "block";
+      $("saleResult").innerHTML =
+        `<h2 style="color:#e07a5f">&#128680; RAID</h2>` +
+        `<div>They hit the lab mid-cook. Product seized, $${fine.toLocaleString()} gone in fines and lawyers.</div>` +
+        `<div class="dim" style="margin-top:4px">The prosecution played its hand — the case file thins out. They still know your face.</div>` +
+        `<div class="good" style="margin-top:4px">The career continues. Cook smarter.</div>`;
+      $("flavor").textContent = "";
+      refresh(false);
+      renderHeat();
+      return;
+    }
     const actual = SIM.computeProduct(currentRecipe(), true);
     state.cash -= cookCost;
     state.actual = actual;
@@ -264,6 +311,18 @@
     $("flavor").textContent = `Cooked ${actual.batchUnits}u for $${cookCost.toLocaleString()}.`;
     refresh(true);
     renderHeat();
+    announceTier();
+  });
+
+  $("layLow").addEventListener("click", () => {
+    if (state.cash < 150) return;
+    state.cash -= 150;
+    SIM.layLow(state.heatState);
+    SIM.tickMarket(state.market);
+    $("flavor").textContent =
+      "You lay low. Streets cool, markets breathe, rent still came due. The file doesn't shrink.";
+    renderHeat();
+    refresh(true);
   });
 
   function sell(segName, evalResult) {
@@ -275,14 +334,17 @@
     const res = SIM.resolveDeal(product,
       { price: evalResult.price, estUnits: evalResult.estUnits, stock: state.stock },
       state.deal,
-      { fame: brandFame(brand), loyalty: DATA.segments[segName].loyalty });
+      { fame: brandFame(brand), loyalty: DATA.segments[segName].loyalty,
+        heatMod: SIM.heatExposure(state.heatState, segName) });
 
-    // consequences land
+    // consequences land (§4.7: the deltas get consumed)
     state.stock = Math.max(0, state.stock - res.moved - res.unitsLost);
     state.cash += res.revenue;
-    state.heat.street += res.heatDelta.street;
-    state.heat.evidence += res.heatDelta.evidence;
-    state.heat.identity += res.heatDelta.identity;
+    SIM.applyDeal(state.heatState, segName, res.heatDelta, {
+      completed: res.moved > 0,
+      signature: SIM.signatureKey(currentRecipe()),
+      fame: brandFame(brand),
+    });
 
     if (res.moved > 0) {
       SIM.recordSale(state.market, segName, res.moved); // flooding scales with volume moved
@@ -307,6 +369,7 @@
     renderSalesHistory();
     renderHeat();
     $("flavor").textContent = "";
+    announceTier();
     refresh(true);
   }
 

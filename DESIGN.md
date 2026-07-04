@@ -1,10 +1,11 @@
 # PURITY — Design Doc (v0.9)
 
-> **STATUS: M1 + economy pass live** (`src/ui/index.html`) — bankroll, finite stock,
-> volume-based flooding, deal exposure all playtest-validated. **§4.7 Heat &
-> Investigation is now fully specced** (the M1 heat deltas get consumed); build is the
-> next step. Its playable question: *does the pressure make a career feel earned —
-> tempting to push, costly to overreach — without a doom spiral?*
+> **STATUS: M1.5 Heat Consumption live** (`src/ui/index.html`) — §4.7 built at minimal
+> scope: three pools, signature linking, the cook clock, Lay Low, tier ladder, raids as
+> setbacks. Playable question in test: *can I get greedy, feel the pressure rise, choose
+> to cool down, and recover from overreach without feeling randomly punished?* One spec
+> deviation: `case = √(evidence · identity)` (geometric mean) instead of the raw product —
+> normalized and reachable; thresholds stay 10/25/50/80.
 
 *Working title. A production-first drug-manufacturing simulation.*
 

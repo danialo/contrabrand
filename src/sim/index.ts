@@ -9,14 +9,19 @@ export * from "./process";
 export * from "./market";
 export * from "./naming";
 export * from "./exposure";
+export * from "./heat";
 
 import { INGREDIENTS, QKEYS } from "./ingredients";
 import { SEGMENTS } from "./segments";
 import { ARCHETYPES, archetypeRead } from "./archetypes";
 import { computeProduct } from "./process";
-import { evalSegment, newMarket, recordSale, shiftTrend } from "./market";
+import { evalSegment, newMarket, recordSale, shiftTrend, tickMarket } from "./market";
 import { generateName, slangLine, streetRead } from "./naming";
 import { BUYERS, DEAL_SIZES, LOCATIONS, dealRisks, previewDeal, resolveDeal } from "./exposure";
+import {
+  TIER_NAMES, applyDeal, applyRaid, caseStrength, caseTier, cookTick,
+  heatExposure, layLow, newHeat, raidCheck, signatureKey,
+} from "./heat";
 
 // --- Compatibility shims for the vanilla sandbox UI (src/ui/app.js).
 // The UI predates the TS extraction and consumes DATA/SIM/NAMES globals;
@@ -27,6 +32,8 @@ export const DATA = {
 };
 export const SIM = {
   QKEYS, computeProduct, evalSegment, archetypeRead, streetRead,
-  newMarket, recordSale, shiftTrend, dealRisks, previewDeal, resolveDeal,
+  newMarket, recordSale, shiftTrend, tickMarket, dealRisks, previewDeal, resolveDeal,
+  TIER_NAMES, newHeat, applyDeal, cookTick, layLow, heatExposure,
+  caseStrength, caseTier, raidCheck, applyRaid, signatureKey,
 };
 export const NAMES = { generate: generateName, slang: slangLine };

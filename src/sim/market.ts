@@ -108,6 +108,13 @@ export function recordSale(market: Market, segName: string, units = 15): void {
   }
 }
 
+/** The cook clock (§4.7.4): flooded markets digest supply and recover each tick. */
+export function tickMarket(market: Market): void {
+  for (const s in market.saturation) {
+    market.saturation[s] = Math.min(1, market.saturation[s] + 0.15);
+  }
+}
+
 /** The street's tastes shift; saturation resets. */
 export function shiftTrend(market: Market): void {
   for (const s in market.preferred) {

@@ -96,15 +96,16 @@ export function conspicuousness(product: Product, fame: number): number {
          fame;
 }
 
-/** Pure, deterministic risk model — this is what the tests pin. */
-export function dealRisks(product: Product, choice: DealChoice, fame = 0, skill = 12): DealRisks {
+/** Pure, deterministic risk model — this is what the tests pin.
+ *  heatMod = the §4.6 district_heat_modifier, computed by heat.ts (§4.7.5). */
+export function dealRisks(product: Product, choice: DealChoice, fame = 0, skill = 12, heatMod = 0): DealRisks {
   const loc = LOCATIONS[choice.location];
   const buyer = BUYERS[choice.buyer];
   const size = DEAL_SIZES[choice.size];
   const conspic = conspicuousness(product, fame);
 
   const exposure = clamp(
-    (loc.visibility + buyer.risk + conspic - skill - buyer.trust) * size.exposureMult,
+    (loc.visibility + buyer.risk + conspic + heatMod - skill - buyer.trust) * size.exposureMult,
     0, 100);
 
   // Three channels, per the doc: a cop seeing "something weird" ≠ knowing it was you
@@ -169,12 +170,12 @@ export function resolveDeal(
   product: Product,
   offer: { price: number; estUnits: number; stock?: number },
   choice: DealChoice,
-  opts: { fame?: number; skill?: number; loyalty?: number; rng?: () => number } = {},
+  opts: { fame?: number; skill?: number; loyalty?: number; heatMod?: number; rng?: () => number } = {},
 ): DealResult {
-  const { fame = 0, skill = 12, loyalty = 0, rng = Math.random } = opts;
+  const { fame = 0, skill = 12, loyalty = 0, heatMod = 0, rng = Math.random } = opts;
   const loc = LOCATIONS[choice.location];
   const size = DEAL_SIZES[choice.size];
-  const risks = dealRisks(product, choice, fame, skill);
+  const risks = dealRisks(product, choice, fame, skill, heatMod);
 
   // Bulk into a premium/loyal segment = a connected buyer who can move it quietly —
   // but now someone knows you. Harsher discount, higher identity risk.
