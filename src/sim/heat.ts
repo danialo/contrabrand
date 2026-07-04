@@ -64,16 +64,19 @@ export function applyDeal(
   heat: HeatState,
   segName: string,
   delta: HeatDelta,
-  opts: { completed: boolean; signature: string; fame?: number },
+  opts: { completed: boolean; signature: string; fame?: number; trace?: number },
 ): void {
-  const { completed, signature, fame = 0 } = opts;
+  const { completed, signature, fame = 0, trace = 50 } = opts;
 
   heat.street[segName] = clamp(
     (heat.street[segName] ?? 0) + (completed ? 0.5 : 0) + delta.street * 3, 0, 100);
 
   if (delta.evidence > 0) {
+    // Linking strength scales with the product's traceability: a distinctive product's
+    // seizures provably connect; generic street product barely does. (§2.1's shadow.)
+    const linkRate = 0.2 + 0.6 * (trace / 100); // trace 20 → 0.32 · trace 50 → 0.5 · trace 80 → 0.68
     const linked = heat.seizuresBySignature[signature] ?? 0;
-    heat.evidence = clamp(heat.evidence + delta.evidence * 4 * (1 + 0.5 * linked), 0, 100);
+    heat.evidence = clamp(heat.evidence + delta.evidence * 4 * (1 + linkRate * linked), 0, 100);
     heat.seizuresBySignature[signature] = linked + 1;
   }
 

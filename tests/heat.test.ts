@@ -92,6 +92,16 @@ describe("signature linking (§4.7.2)", () => {
     expect(h.evidence).toBeGreaterThan(evBefore); // nothing erased
   });
 
+  it("high-trace products link harder: same seizures, thicker file", () => {
+    const distinctive = newHeat();
+    const generic = newHeat();
+    for (let i = 0; i < 4; i++) {
+      applyDeal(distinctive, "Grinders", SEIZED, { completed: false, signature: "sig", trace: 80 });
+      applyDeal(generic, "Grinders", SEIZED, { completed: false, signature: "sig", trace: 15 });
+    }
+    expect(distinctive.evidence).toBeGreaterThan(generic.evidence);
+  });
+
   it("materially different recipes produce different signatures", () => {
     const base: Recipe = {
       amounts: { "Spark Base": 60, "Velvet Binder": 40, "Glass Bloom": 0, "Grave Salt": 0, "Neon Spores": 0, "Chalk Dust": 0 },
