@@ -223,10 +223,21 @@ lands *between* them and invents something nobody's named.
 
 ## 2.4 The Market & Demand Model (market fit, not raw power — layer 3)
 
-Sell price is **fit to current demand**, not raw power. The market is a set of **segments**
-(who manifest geographically as **districts**), each craving a different corner of the effect
-space and behaving differently. A drug's value is *entirely relative to who wants that
-profile, where, right now.*
+Sell price is **fit to current demand**, not raw power. The market is a set of **customer
+segments** (who manifest geographically as **districts**), and each is modeled as three
+distinct things — never collapsed into a "vibe":
+
+| Layer | Meaning | Mechanic |
+|-------|---------|----------|
+| **Needs** | why they buy at all — the effect they're seeking | `effect_fit` |
+| **Preferences** | what they reward with price/loyalty when needs are met | `quality_fit` (weight vector) |
+| **Requirements** | non-negotiables; failing one means NO sale at any price | `purity_floor`, toxicity cliff |
+
+A drug's value is *entirely relative to whose needs it serves, where, right now* — and
+**nothing guarantees a buyer.** A product that meets no segment's requirements dies unsold.
+That is a valid, intended outcome: the market owes the player nothing. (Corollary for us as
+designers: a segment gets added when a plausible unserved *need* exists in the world — as
+with The Numb — never to guarantee some product a home.)
 
 ### Segments / districts (satirical demand sources)
 
@@ -283,8 +294,9 @@ This pulls "the Desperate tolerate poison; Connoisseurs won't touch it" **out** 
 `risk_tolerance: 0.95` and makes it explicit and tunable. Likewise **`quality_fit` uses a
 per-segment quality-*weight* vector** (Connoisseurs weight purity/smoothness high and
 toxicity strongly negative; the Desperate weight potency high and barely price purity) — so
-the model *directly* expresses the §2.4 claim: **you're not making a good drug, you're making
-a drug for someone.** Full schema in Appendix A2.
+the model *directly* expresses the §2.4 claim: **there is no "good drug," only products that
+meet a segment's needs, match its preferences, and clear its requirements.** Full schema in
+Appendix A2.
 
 ### Saturation & novelty decay — why hot profiles cool off
 
