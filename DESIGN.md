@@ -1,10 +1,10 @@
-# PURITY — Design Doc (v0.8)
+# PURITY — Design Doc (v0.9)
 
-> **STATUS: Milestone 1 (minimal) live** (`src/ui/index.html`) — selling is no longer a
-> free action. §4.6 deal-level exposure implemented at the minimal scope (3 locations ×
-> 3 buyer reads × 3 deal sizes → weighted outcomes, heat *deltas* only). §4.7 stays
-> stubbed until the M1 playable question is answered: *does selling a great batch create
-> an interesting risk choice?*
+> **STATUS: M1 + economy pass live** (`src/ui/index.html`) — bankroll, finite stock,
+> volume-based flooding, deal exposure all playtest-validated. **§4.7 Heat &
+> Investigation is now fully specced** (the M1 heat deltas get consumed); build is the
+> next step. Its playable question: *does the pressure make a career feel earned —
+> tempting to push, costly to overreach — without a doom spiral?*
 
 *Working title. A production-first drug-manufacturing simulation.*
 
@@ -742,12 +742,122 @@ buyer**: steeper discount (further ×0.9) and higher identity risk (×1.3) — t
 quietly, but now someone knows you. Intended feel: *"I can dump this now, but I'm giving up
 price control and creating a bigger footprint."* Invariants pinned in `tests/exposure.test.ts`.
 
-## 4.7 Heat & Investigation — deferred
+## 4.7 Heat & Investigation ★
 
-Exposure events (§4.6), signature traceability, scandal, sourcing, and production byproducts
-feed a future investigation model. **Do not fully spec until Milestone 0 proves the
-ingredient/process/market loop is fun.** If process variance, segment fit, or margins need
-retuning after contact with players, this system's incentives change with them.
+*(Specced after M1 playtesting proved its absence: "small batches have no tax," "I never
+get arrested," "seizure doesn't sting." Every consequence currently dead-ends into a
+counter that just counts. This system is where the counters come for you.)*
+
+**Exposure asks: does THIS deal go wrong? Heat asks: when does the world come for you?**
+
+### §4.7.1 Three pools, three different clocks
+
+The §4.6 deltas feed three pools with *different dynamics* — never one meter:
+
+| Pool | Scope | Grows from | Decays? | What it answers |
+|------|-------|-----------|---------|-----------------|
+| **Street heat** | per segment/district | deal deltas in that market, deal *count* (pattern) | **yes** — fades with time | "how hot is this market right now?" |
+| **Evidence** | global | seizures, stings, recovered product; **multiplied by signature linking** | **no** — evidence doesn't evaporate | "what can they prove?" |
+| **Identity** | global | identified events, flipped buyers, repeat-buyer patterns, fame | barely | "who does the case point at?" |
+
+**The load-bearing interaction: `case_strength = evidence × identity`.** Both are
+required for the hammer. This creates two viable outlaw archetypes *for free*:
+- **Famous but unproven** — high identity, low evidence. They know it's you; they can't
+  prove it. You live under surveillance and harassment, but no warrant comes.
+- **Proven but anonymous** — high evidence, low identity. They have a case against *an
+  unknown cook*. The file is thick; the name is blank.
+
+The player who lets both climb is the player who gets raided.
+
+### §4.7.2 Signature linking (the §2.1 shadow finally lands)
+
+Every seizure records the batch's signature. **Seizures with matching signatures link**,
+and linked evidence compounds:
+
+```
+evidence += seizure_value · (1 + 0.5 · prior_linked_seizures)
+```
+
+A consistent, distinctive product builds a case *superlinearly* — the third seized batch
+of "the blue" is worth more to the prosecutor than the first, because it proves an
+*operation*, not an incident. This is the signature tension made mechanical at last:
+brand consistency sells (M2) and convicts (here), from the same number.
+
+**Breaking the chain:** materially change the recipe/process → new signature → future
+seizures don't link to the old file. The old evidence *stays* (nothing evaporates) but
+stops compounding. Cost: it's a new product — brand equity and notebook lineage reset.
+
+### §4.7.3 The small-batch tax (closing the playtest hole)
+
+Street heat grows with **deal count, not just deal outcomes**: every completed handoff is
+a witness, a pattern, a corner regular who noticed. Many small clean sales = many
+sightings = pattern recognition, even with zero bad outcomes:
+
+```
+street_heat += 0.5 per completed deal in that market   (+ outcome deltas · 3)
+identity    += 1 per N repeat sales of a famous product (fame ≥ 8)
+```
+
+So the size triangle extends into heat: **Small taxes street/pattern** (many rolls, many
+sightings), **Bulk taxes evidence** (weight in one place). Neither is free; they're
+differently priced. Exclusively-small careers stay *safer*, not *safe*.
+
+### §4.7.4 The cook clock (minimal time model)
+
+Heat needs a clock; the game's natural heartbeat is the cook. **Time advances when you
+run a batch** (and via an explicit *Lay Low* action = pass time producing nothing):
+
+- Street heat decays ~15% per tick, per market
+- Market saturation/novelty recovers per tick (fixes "flooded markets stay dead")
+- Evidence never ticks down. Identity fades only trivially.
+
+*Lay Low* is the pressure valve with a real cost: no production, no revenue, rent/burn
+still due (cash drains). Laying low is spending money to buy cold.
+
+### §4.7.5 The investigation ladder
+
+`case_strength` maps to tiers; each tier changes the *world*, not a number:
+
+| Tier | Name | What changes |
+|------|------|--------------|
+| 0 | Unnoticed | nothing — sustainable indefinitely with moderate play |
+| 1 | Pattern noticed | police name appears for your product; street heat decays slower |
+| 2 | Active investigation | sting probability up; an undercover buyer enters the buyer pool ("too eager") |
+| 3 | Case building | surveillance: baseline exposure +10 everywhere; a flipped buyer names you (identity jumps) |
+| 4 | Warrant | **raid event**: lose stock + a cash fine/asset hit; arrest attempt |
+
+**Arrest attempt ≠ game over** (persistent career, §1.5). It resolves as a consequence
+event: lawyer up (heavy cash burn, case partially suppressed), lose the lab (assets gone,
+identity retained), or take the setback (downtime, fines). After any bust, **evidence
+drops sharply** — the prosecution played its hand; the file starts thinner. The career
+continues, poorer and warier.
+
+### §4.7.6 Pressure-release valves (anti-doom-spiral)
+
+Selling must stay tempting (§4.6's rule). Every pool has a counter-move with a price:
+
+| Valve | Relieves | Costs |
+|-------|----------|-------|
+| Lay low (pass time) | street heat | production downtime, cash burn |
+| Move markets | street heat (local) | worse fit/prices elsewhere, new-market unknowns |
+| Break signature chain | evidence *growth* | brand equity, lineage, loyal customers |
+| Burn a brand / retire a name | identity accumulation | fame premium (once M2 lands) |
+| Bust (involuntary) | evidence (sharply) | cash, assets, downtime |
+
+Nothing erases evidence voluntarily. The file is the one thing you can't buy back.
+
+### §4.7.7 Behavioral invariants (the test list)
+
+- A career of *exclusively clean small sales* still accumulates street heat and, with
+  fame, identity — the small-drip tax exists.
+- Identified-but-never-seized → high identity, low evidence → harassment events, **no
+  warrant**. Seized-but-never-identified → the reverse. Only the product reaches tier 4.
+- Consistent-signature seizures grow evidence strictly faster than mixed-signature ones.
+- Breaking the chain stops linkage compounding but never reduces the pool.
+- Laying low reduces street heat, never evidence.
+- After a bust, case tier drops by at least two tiers — the career is recoverable.
+- **Anti-doom check:** moderate play (Regular buyers, Normal sizes, occasional lay-low)
+  sustains tier ≤ 1 indefinitely. The hammer is earned, never ambient.
 
 ## 5. Progression — knowledge, not just numbers
 
@@ -835,10 +945,10 @@ production modes (§3.4). Naming **resolved** as system-generated + override (§
 Market matching **resolved** as the `segment_fit` chain (§2.4). Archetype recognition
 **resolved** as hidden 6-anchor clustering surfaced in four UI layers (§4.5). Still open:
 
-- **Time model:** real-time-with-pause, turn/day-based, or shift-based? (Leaning
-  **day/shift-based** — fits "start a batch, come back to results" and a persistent career.)
-- **Law-enforcement / heat model:** deliberately stubbed as §4.7 — deferred behind the
-  Milestone 0 ship gate.
+- **Time model:** **resolved** as the cook clock (§4.7.4) — time advances per batch
+  cooked (or explicit Lay Low). Heat decay and market recovery both hang off it.
+- **Law-enforcement / heat model:** **specced** as §4.7 (three pools, signature linking,
+  investigation ladder). Next build.
 - **How much to seed vs. discover:** start with one ingredient set and invent outward, or
   unlock ingredients over time?
 
