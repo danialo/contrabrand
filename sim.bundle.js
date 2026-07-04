@@ -59,11 +59,13 @@ var PURITY = (() => {
   var EFFECT_AXES = ["stimulant", "euphoria", "psychedelic", "sedative"];
   var INGREDIENTS = {
     "Spark Base": {
+      // trace 2, not 4: the most common base = the most anonymous. Rarity drives
+      // traceability (Glass 9, Neon 6); pure Spark is generic street product.
       role: "base",
       cost: 3,
       avail: 85,
       legalHeat: 3,
-      trace: 4,
+      trace: 2,
       effects: [50, 20, 0, -10],
       quality: { pot: 35, pur: -15, smooth: -10, stab: -5, addict: 20, tox: 8 }
     },
