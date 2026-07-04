@@ -1,0 +1,430 @@
+"use strict";
+var PURITY = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // src/sim/index.ts
+  var index_exports = {};
+  __export(index_exports, {
+    ARCHETYPES: () => ARCHETYPES,
+    BASE: () => BASE,
+    BASE_VALUE: () => BASE_VALUE,
+    DATA: () => DATA,
+    EFFECT_AXES: () => EFFECT_AXES,
+    INGREDIENTS: () => INGREDIENTS,
+    MODES: () => MODES,
+    NAMES: () => NAMES,
+    QKEYS: () => QKEYS,
+    SCALE: () => SCALE,
+    SEGMENTS: () => SEGMENTS,
+    SIM: () => SIM,
+    archetypeRead: () => archetypeRead,
+    blend: () => blend,
+    computeProduct: () => computeProduct,
+    cosine: () => cosine,
+    evalSegment: () => evalSegment,
+    generateName: () => generateName,
+    newMarket: () => newMarket,
+    ratios: () => ratios,
+    recordSale: () => recordSale,
+    shiftTrend: () => shiftTrend,
+    slangLine: () => slangLine,
+    streetRead: () => streetRead
+  });
+
+  // src/sim/ingredients.ts
+  var QKEYS = ["pot", "pur", "smooth", "stab", "addict", "tox"];
+  var EFFECT_AXES = ["stimulant", "euphoria", "psychedelic", "sedative"];
+  var INGREDIENTS = {
+    "Spark Base": {
+      role: "base",
+      cost: 3,
+      avail: 85,
+      legalHeat: 3,
+      trace: 4,
+      effects: [50, 20, 0, -10],
+      quality: { pot: 35, pur: -15, smooth: -10, stab: -5, addict: 20, tox: 8 }
+    },
+    "Velvet Binder": {
+      role: "binder",
+      cost: 6,
+      avail: 60,
+      legalHeat: 1,
+      trace: 2,
+      effects: [0, 0, 0, 10],
+      quality: { pot: 0, pur: 20, smooth: 25, stab: 20, addict: -5, tox: -6 }
+    },
+    "Glass Bloom": {
+      role: "base",
+      cost: 15,
+      avail: 25,
+      legalHeat: 6,
+      trace: 9,
+      effects: [15, 45, 5, 0],
+      quality: { pot: 40, pur: 15, smooth: 10, stab: -10, addict: 10, tox: 2 }
+    },
+    "Grave Salt": {
+      role: "base",
+      cost: 2,
+      avail: 70,
+      legalHeat: 4,
+      trace: 3,
+      effects: [-20, 10, 0, 50],
+      quality: { pot: 25, pur: -5, smooth: -15, stab: 0, addict: 15, tox: 12 }
+    },
+    "Neon Spores": {
+      role: "base",
+      cost: 9,
+      avail: 40,
+      legalHeat: 5,
+      trace: 6,
+      effects: [5, 15, 55, 5],
+      quality: { pot: 20, pur: 5, smooth: 5, stab: -8, addict: -10, tox: 4 }
+    },
+    "Chalk Dust": {
+      role: "cut",
+      cost: 0.5,
+      avail: 99,
+      legalHeat: 0,
+      trace: 1,
+      effects: [0, 0, 0, 0],
+      quality: { pot: -25, pur: -30, smooth: -10, stab: 3, addict: 0, tox: 5 }
+    }
+  };
+
+  // src/sim/segments.ts
+  var SEGMENTS = {
+    "Connoisseurs": {
+      preferred: [30, 40, 10, 0],
+      appetite: 20,
+      elasticity: 0.2,
+      loyalty: 0.9,
+      toxThreshold: 20,
+      toxSoftness: 6,
+      purityFloor: 65,
+      scandal: "high",
+      weights: { pot: 0.25, pur: 0.35, smooth: 0.25, stab: 0.15, addict: -0.1, tox: -0.5 }
+    },
+    "Grinders": {
+      preferred: [60, 30, 0, -10],
+      appetite: 100,
+      elasticity: 0.8,
+      loyalty: 0.2,
+      toxThreshold: 55,
+      toxSoftness: 15,
+      purityFloor: 15,
+      scandal: "med",
+      weights: { pot: 0.4, pur: 0.05, smooth: 0.1, stab: 0.1, addict: 0.2, tox: -0.1 }
+    },
+    "Wellness Crowd": {
+      preferred: [-20, 15, 10, 50],
+      appetite: 45,
+      elasticity: 0.5,
+      loyalty: 0.5,
+      toxThreshold: 35,
+      toxSoftness: 10,
+      purityFloor: 40,
+      scandal: "high",
+      weights: { pot: 0.05, pur: 0.3, smooth: 0.35, stab: 0.2, addict: -0.15, tox: -0.35 }
+    },
+    "The Desperate": {
+      preferred: [50, 20, 0, 10],
+      appetite: 40,
+      elasticity: 0.9,
+      loyalty: 0.05,
+      toxThreshold: 90,
+      toxSoftness: 25,
+      purityFloor: 0,
+      scandal: "low",
+      weights: { pot: 0.55, pur: 0, smooth: 0, stab: 0.05, addict: 0.15, tox: -0.05 }
+    },
+    // Fifth segment — added when the Milestone-0 sandbox surfaced the "Gravemilk hole":
+    // dirty downers had big margins and zero buyers. The Desperate stays potency-at-any-cost;
+    // The Numb is the sedation-craving mirror. (Sandbox finding, 2026-07-04.)
+    "The Numb": {
+      preferred: [-25, 15, 0, 65],
+      appetite: 45,
+      elasticity: 0.85,
+      loyalty: 0.15,
+      toxThreshold: 80,
+      toxSoftness: 20,
+      purityFloor: 5,
+      scandal: "low",
+      weights: { pot: 0.35, pur: 0.05, smooth: 0.15, stab: 0.05, addict: 0.2, tox: -0.05 }
+    }
+  };
+
+  // src/sim/archetypes.ts
+  var ARCHETYPES = {
+    "Chromite": { effect: [70, 60, 5, -10], quality: [75, 55, 45, 45, 60, 35], label: "strong euphoric upper" },
+    "Lull": { effect: [-20, 25, 5, 75], quality: [45, 65, 80, 70, 35, 25], label: "smooth wellness sedative" },
+    "Verve": { effect: [80, 25, 0, -20], quality: [65, 80, 55, 75, 45, 15], label: "clean productivity stimulant" },
+    "Fizzlewhip": { effect: [20, 65, 75, 0], quality: [60, 50, 70, 35, 30, 30], label: "volatile psychedelic party drug" },
+    "Gravemilk": { effect: [-30, 20, 0, 80], quality: [70, 20, 25, 35, 65, 80], label: "dirty cheap downer" },
+    "Silkline": { effect: [5, 35, 15, 35], quality: [35, 90, 90, 85, 10, 5], label: "boutique clean crossover" }
+  };
+  function normEuclid(a, b, range) {
+    let s = 0;
+    a.forEach((x, i) => {
+      const d = (x - b[i]) / range;
+      s += d * d;
+    });
+    return Math.sqrt(s / a.length);
+  }
+  function archetypeRead(product) {
+    const q = product.quality;
+    const qVec = [q.pot, q.pur, q.smooth, q.stab, q.addict, q.tox];
+    let best = "", bestD = Infinity;
+    for (const name in ARCHETYPES) {
+      const a = ARCHETYPES[name];
+      const d = 0.7 * normEuclid(product.effects, a.effect, 200) + 0.3 * normEuclid(qVec, a.quality, 100);
+      if (d < bestD) {
+        bestD = d;
+        best = name;
+      }
+    }
+    let read;
+    if (bestD < 0.1) read = `clearly in the ${best} family`;
+    else if (bestD < 0.16) read = `${best}-ish`;
+    else if (bestD < 0.22) read = `near the ${best} family`;
+    else read = "unfamiliar profile";
+    return { nearest: best, dist: Math.round(bestD * 100) / 100, read };
+  }
+
+  // src/sim/recipe.ts
+  var BASE = { pot: 40, pur: 55, smooth: 50, stab: 50, addict: 25, tox: 15 };
+  var SCALE = { pot: 1, pur: 1, smooth: 1, stab: 1, addict: 1.5, tox: 2.5 };
+  function ratios(amounts) {
+    const total = Object.values(amounts).reduce((a, b) => a + b, 0);
+    if (total <= 0) return null;
+    const r = {};
+    for (const k in amounts) r[k] = amounts[k] / total;
+    return r;
+  }
+  function blend(amounts) {
+    const r = ratios(amounts);
+    if (!r) return null;
+    const effects = [0, 0, 0, 0];
+    const quality = {};
+    QKEYS.forEach((k) => quality[k] = BASE[k]);
+    let ingCost = 0, trace = 0;
+    for (const name in r) {
+      const ing = INGREDIENTS[name];
+      const w = r[name];
+      if (!ing || w === 0) continue;
+      ing.effects.forEach((e, i) => effects[i] += e * w);
+      QKEYS.forEach((k) => quality[k] += ing.quality[k] * SCALE[k] * w);
+      ingCost += ing.cost * w;
+      trace += ing.trace * w * 10;
+    }
+    return { effects, quality, ingCost, trace };
+  }
+
+  // src/sim/process.ts
+  var MODES = {
+    Rushed: { sigma: 9, costMult: 0.85, bonus: 0 },
+    Standard: { sigma: 4.5, costMult: 1, bonus: 0 },
+    Attended: { sigma: 2, costMult: 1.3, bonus: 4 }
+    // bonus → pur/stab/smooth
+  };
+  var clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+  function gauss() {
+    let u = 0, v = 0;
+    while (u === 0) u = Math.random();
+    while (v === 0) v = Math.random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+  function computeProduct(recipe, noise) {
+    const b = blend(recipe.amounts);
+    if (!b) return null;
+    const mode = MODES[recipe.mode];
+    const effects = [...b.effects];
+    const q = { ...b.quality };
+    const d = (recipe.intensity - 50) / 50;
+    q.pot += 18 * d;
+    q.stab -= 12 * d;
+    q.tox += 9 * Math.max(d, 0) - 3 * Math.max(-d, 0);
+    const c = (recipe.cleanliness - 50) / 50;
+    q.pur += 14 * c;
+    q.smooth += 4 * c;
+    const cut = recipe.cutRatio / 100;
+    const yieldMult = 1 + cut;
+    q.pot -= 28 * cut;
+    q.pur -= 22 * cut;
+    q.smooth -= 8 * cut;
+    if (mode.bonus) {
+      q.pur += mode.bonus;
+      q.stab += mode.bonus;
+      q.smooth += mode.bonus;
+    }
+    if (noise) {
+      effects.forEach((_, i) => effects[i] += gauss() * mode.sigma * 0.8);
+      QKEYS.forEach((k) => q[k] += gauss() * mode.sigma);
+    }
+    effects.forEach((_, i) => effects[i] = clamp(effects[i], -100, 100));
+    QKEYS.forEach((k) => q[k] = clamp(q[k], 0, 100));
+    const unitCost = b.ingCost / yieldMult * mode.costMult + Math.max(c, 0) * 2.2 + (recipe.mode === "Attended" ? 1.5 : 0);
+    return {
+      effects,
+      quality: q,
+      trace: clamp(b.trace, 0, 100),
+      yieldMult,
+      unitCost: Math.round(unitCost * 100) / 100,
+      band: mode.sigma * 1.6,
+      cutFlag: cut > 0.25
+    };
+  }
+
+  // src/sim/market.ts
+  var BASE_VALUE = 26;
+  var clamp2 = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+  function cosine(a, b) {
+    let dot = 0, ma = 0, mb = 0;
+    a.forEach((x, i) => {
+      dot += x * b[i];
+      ma += x * x;
+      mb += b[i] * b[i];
+    });
+    if (ma === 0 || mb === 0) return 0;
+    return dot / Math.sqrt(ma * mb);
+  }
+  function newMarket() {
+    const preferred = {};
+    const saturation = {};
+    for (const s in SEGMENTS) {
+      preferred[s] = [...SEGMENTS[s].preferred];
+      saturation[s] = 1;
+    }
+    return { preferred, saturation };
+  }
+  function evalSegment(product, segName, market) {
+    const seg = SEGMENTS[segName];
+    const pref = market.preferred[segName];
+    const q = product.quality;
+    const warnings = [];
+    const effectFit = Math.max(0, cosine(product.effects, pref));
+    let qualityFit = 0;
+    for (const k in seg.weights) {
+      qualityFit += (seg.weights[k] ?? 0) * (q[k] / 100);
+    }
+    qualityFit = clamp2(qualityFit, 0, 1);
+    const riskFit = 1 - 1 / (1 + Math.exp(-(q.tox - seg.toxThreshold) / seg.toxSoftness));
+    const purityOk = q.pur >= seg.purityFloor;
+    if (!purityOk) warnings.push(`REJECTED \u2014 purity ${q.pur.toFixed(0)} below floor ${seg.purityFloor}`);
+    if (riskFit < 0.25) warnings.push(`won't touch this toxicity (${q.tox.toFixed(0)})`);
+    const novelty = market.saturation[segName];
+    if (novelty < 0.7) warnings.push("market flooded with this profile");
+    const core = purityOk ? effectFit * qualityFit * riskFit * novelty : 0;
+    const priceMult = 1.6 - seg.elasticity;
+    const price = purityOk ? BASE_VALUE * priceMult * (0.55 + 0.9 * effectFit * qualityFit * riskFit) * (0.6 + q.pot / 125) : 0;
+    const estUnits = Math.round(seg.appetite * core);
+    const margin = price > 0 ? (price - product.unitCost) / price : 0;
+    return {
+      effectFit,
+      qualityFit,
+      riskFit,
+      novelty,
+      purityOk,
+      price: Math.round(price * 100) / 100,
+      estUnits,
+      marginPct: Math.round(margin * 100),
+      revenue: Math.round(price * estUnits),
+      warnings
+    };
+  }
+  function recordSale(market, segName) {
+    market.saturation[segName] = Math.max(0.3, market.saturation[segName] * 0.82);
+    for (const s in market.saturation) {
+      if (s !== segName) market.saturation[s] = Math.min(1, market.saturation[s] + 0.04);
+    }
+  }
+  function shiftTrend(market) {
+    for (const s in market.preferred) {
+      market.preferred[s] = market.preferred[s].map((v) => clamp2(v + (Math.random() * 30 - 15), -100, 100));
+    }
+    for (const s in market.saturation) market.saturation[s] = 1;
+  }
+
+  // src/sim/naming.ts
+  var TOKENS = {
+    "Spark Base": ["spark", "zip", "volt", "bright", "rush"],
+    "Velvet Binder": ["velvet", "silk", "hush", "soft", "glide"],
+    "Glass Bloom": ["glass", "bloom", "prism", "shine", "halo"],
+    "Grave Salt": ["grave", "bone", "ash", "dusk", "sink"],
+    "Neon Spores": ["neon", "spore", "fuzz", "dream", "color"],
+    "Chalk Dust": ["chalk", "dust", "pale", "cut", "powder"]
+  };
+  var PREMIUM = ["line", "silver", "prime", "crown", "velvet"];
+  var DIRTY = ["static", "gutter", "cracked", "pale", "bad"];
+  var DANGER = ["bite", "burn", "shatter", "viper"];
+  var pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  var cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  function generateName(amounts, product) {
+    const sorted = Object.entries(amounts).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+    if (sorted.length === 0) return "Nothing";
+    const t1 = pick(TOKENS[sorted[0]]);
+    const t2 = sorted[1] ? pick(TOKENS[sorted[1]]) : pick(TOKENS[sorted[0]]);
+    const q = product.quality;
+    const premium = q.pur >= 65 && q.tox < 30;
+    const dirty = q.pur < 40 || q.tox >= 50;
+    const roll = Math.random();
+    if (premium) {
+      if (roll < 0.35) return cap(t1) + t2;
+      if (roll < 0.65) return `${cap(t1)} ${cap(t2)}`;
+      return cap(t1) + pick(PREMIUM);
+    }
+    if (dirty) {
+      if (roll < 0.4) return `${cap(pick(DIRTY))} ${cap(t1)}`;
+      if (roll < 0.7) return cap(t1) + pick(DANGER);
+      return cap(pick(DIRTY)) + t2;
+    }
+    if (roll < 0.5) return cap(t1) + t2;
+    return `${cap(t1)} ${cap(t2)}`;
+  }
+  function slangLine(brand, segName, saleCount) {
+    if (saleCount === 3) {
+      const short = brand.split(/\s+/).pop().replace(/^[a-z]/, (ch) => ch.toUpperCase());
+      return `${segName} buyers shortened "${brand}" to "${short}." Two dealers now ask for it by name.`;
+    }
+    if (saleCount === 6) {
+      return `Police reports are tracking a new "${brand.toLowerCase()}-type" compound.`;
+    }
+    return null;
+  }
+  function streetRead(product) {
+    const [stim, eup, psy, sed] = product.effects;
+    const q = product.quality;
+    const adj = [];
+    if (q.pur >= 70) adj.push("clean");
+    else if (q.pur < 35) adj.push("dirty");
+    if (q.smooth >= 70) adj.push("smooth");
+    if (q.tox >= 50) adj.push("dangerous");
+    let noun = "compound";
+    if (psy >= 40) noun = eup >= 40 ? "euphoric psychedelic" : "psychedelic";
+    else if (stim >= 40) noun = eup >= 40 ? "euphoric upper" : "upper";
+    else if (sed >= 40) noun = eup >= 30 ? "dreamy downer" : "downer";
+    else if (eup >= 40) noun = "euphoriant";
+    return `${adj.join(" ")} ${noun}`.trim();
+  }
+
+  // src/sim/index.ts
+  var DATA = { ingredients: INGREDIENTS, segments: SEGMENTS, archetypes: ARCHETYPES };
+  var SIM = { QKEYS, computeProduct, evalSegment, archetypeRead, streetRead, newMarket, recordSale, shiftTrend };
+  var NAMES = { generate: generateName, slang: slangLine };
+  return __toCommonJS(index_exports);
+})();

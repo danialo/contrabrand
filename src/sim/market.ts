@@ -1,0 +1,108 @@
+// §2.4 — the segment_fit chain. One interpretable factor per question; never let
+// one formula answer two. Saturation/trend is deliberately fake-simple (§7).
+
+import { SEGMENTS } from "./segments";
+import type { Product } from "./process";
+
+export const BASE_VALUE = 26; // street base price anchor
+
+export interface Market {
+  preferred: Record<string, number[]>;
+  saturation: Record<string, number>;
+}
+
+export interface SegmentEval {
+  effectFit: number;
+  qualityFit: number;
+  riskFit: number;
+  novelty: number;
+  purityOk: boolean;
+  price: number;
+  estUnits: number;
+  marginPct: number;
+  revenue: number;
+  warnings: string[];
+}
+
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+
+export function cosine(a: readonly number[], b: readonly number[]): number {
+  let dot = 0, ma = 0, mb = 0;
+  a.forEach((x, i) => { dot += x * b[i]; ma += x * x; mb += b[i] * b[i]; });
+  if (ma === 0 || mb === 0) return 0;
+  return dot / Math.sqrt(ma * mb);
+}
+
+export function newMarket(): Market {
+  const preferred: Record<string, number[]> = {};
+  const saturation: Record<string, number> = {};
+  for (const s in SEGMENTS) {
+    preferred[s] = [...SEGMENTS[s].preferred];
+    saturation[s] = 1.0;
+  }
+  return { preferred, saturation };
+}
+
+export function evalSegment(product: Product, segName: string, market: Market): SegmentEval {
+  const seg = SEGMENTS[segName];
+  const pref = market.preferred[segName];
+  const q = product.quality;
+  const warnings: string[] = [];
+
+  // "does this feel like what they want?"
+  const effectFit = Math.max(0, cosine(product.effects, pref));
+
+  // "does it meet their standards?"
+  let qualityFit = 0;
+  for (const k in seg.weights) {
+    qualityFit += (seg.weights[k as keyof typeof seg.weights] ?? 0) * (q[k as keyof typeof q] / 100);
+  }
+  qualityFit = clamp(qualityFit, 0, 1);
+
+  // "do they tolerate the danger?" — soft cliff, not linear penalty
+  const riskFit = 1 - 1 / (1 + Math.exp(-(q.tox - seg.toxThreshold) / seg.toxSoftness));
+
+  const purityOk = q.pur >= seg.purityFloor;
+  if (!purityOk) warnings.push(`REJECTED — purity ${q.pur.toFixed(0)} below floor ${seg.purityFloor}`);
+  if (riskFit < 0.25) warnings.push(`won't touch this toxicity (${q.tox.toFixed(0)})`);
+
+  // "is this profile fresh or flooded?"
+  const novelty = market.saturation[segName];
+  if (novelty < 0.7) warnings.push("market flooded with this profile");
+
+  const core = purityOk ? effectFit * qualityFit * riskFit * novelty : 0;
+
+  // "can/will they pay?" — elasticity as a price multiplier
+  const priceMult = 1.6 - seg.elasticity;
+  const price = purityOk
+    ? BASE_VALUE * priceMult * (0.55 + 0.9 * effectFit * qualityFit * riskFit) * (0.6 + q.pot / 125)
+    : 0;
+  const estUnits = Math.round(seg.appetite * core);
+  const margin = price > 0 ? (price - product.unitCost) / price : 0;
+
+  return {
+    effectFit, qualityFit, riskFit, novelty, purityOk,
+    price: Math.round(price * 100) / 100,
+    estUnits,
+    marginPct: Math.round(margin * 100),
+    revenue: Math.round(price * estUnits),
+    warnings,
+  };
+}
+
+/** Selling floods the profile for that segment; others slowly recover. */
+export function recordSale(market: Market, segName: string): void {
+  market.saturation[segName] = Math.max(0.3, market.saturation[segName] * 0.82);
+  for (const s in market.saturation) {
+    if (s !== segName) market.saturation[s] = Math.min(1, market.saturation[s] + 0.04);
+  }
+}
+
+/** The street's tastes shift; saturation resets. */
+export function shiftTrend(market: Market): void {
+  for (const s in market.preferred) {
+    market.preferred[s] = market.preferred[s].map(v =>
+      clamp(v + (Math.random() * 30 - 15), -100, 100));
+  }
+  for (const s in market.saturation) market.saturation[s] = 1.0;
+}

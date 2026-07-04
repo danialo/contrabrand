@@ -1,0 +1,19 @@
+{
+  "name": "purity",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Production-first drug-manufacturing sim — see DESIGN.md",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "build:sim": "esbuild src/sim/index.ts --bundle --format=iife --global-name=PURITY --outfile=src/ui/sim.bundle.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.1",
+    "tsx": "^4.23.0",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.9"
+  }
+}

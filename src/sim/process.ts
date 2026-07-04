@@ -1,0 +1,87 @@
+// §3 — process turns a theoretical recipe into a variable batch. Knobs are tradeoffs
+// (§3.3), modes set variance (§3.4/§3.6): the recipe is the target, the process is
+// how tightly you hit it.
+
+import { QKEYS } from "./ingredients";
+import type { QualityKey } from "./ingredients";
+import { blend, type ProcessMode, type Recipe } from "./recipe";
+
+export interface ModeSpec { sigma: number; costMult: number; bonus: number }
+
+export const MODES: Record<ProcessMode, ModeSpec> = {
+  Rushed:   { sigma: 9.0, costMult: 0.85, bonus: 0 },
+  Standard: { sigma: 4.5, costMult: 1.0,  bonus: 0 },
+  Attended: { sigma: 2.0, costMult: 1.3,  bonus: 4 }, // bonus → pur/stab/smooth
+};
+
+export interface Product {
+  effects: number[];
+  quality: Record<QualityKey, number>;
+  trace: number;
+  yieldMult: number;
+  unitCost: number;
+  /** expected ± band shown in the notebook (sigma · 1.6) */
+  band: number;
+  cutFlag: boolean;
+}
+
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+
+function gauss(): number { // Box-Muller
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+/** noise=false → deterministic expectation; noise=true → an actual rolled batch. */
+export function computeProduct(recipe: Recipe, noise: boolean): Product | null {
+  const b = blend(recipe.amounts);
+  if (!b) return null;
+  const mode = MODES[recipe.mode];
+  const effects = [...b.effects];
+  const q = { ...b.quality };
+
+  // Intensity: potency vs stability/toxicity
+  const d = (recipe.intensity - 50) / 50;
+  q.pot += 18 * d;
+  q.stab -= 12 * d;
+  q.tox += 9 * Math.max(d, 0) - 3 * Math.max(-d, 0);
+
+  // Cleanliness: purity vs cost
+  const c = (recipe.cleanliness - 50) / 50;
+  q.pur += 14 * c;
+  q.smooth += 4 * c;
+
+  // Cut Ratio: yield vs everything honest
+  const cut = recipe.cutRatio / 100;
+  const yieldMult = 1 + cut;
+  q.pot -= 28 * cut;
+  q.pur -= 22 * cut;
+  q.smooth -= 8 * cut;
+
+  if (mode.bonus) { q.pur += mode.bonus; q.stab += mode.bonus; q.smooth += mode.bonus; }
+
+  if (noise) {
+    effects.forEach((_, i) => (effects[i] += gauss() * mode.sigma * 0.8));
+    QKEYS.forEach(k => (q[k] += gauss() * mode.sigma));
+  }
+  effects.forEach((_, i) => (effects[i] = clamp(effects[i], -100, 100)));
+  QKEYS.forEach(k => (q[k] = clamp(q[k], 0, 100)));
+
+  // Cutting dilutes ingredient cost across more units.
+  const unitCost =
+    (b.ingCost / yieldMult) * mode.costMult +
+    Math.max(c, 0) * 2.2 +
+    (recipe.mode === "Attended" ? 1.5 : 0);
+
+  return {
+    effects,
+    quality: q,
+    trace: clamp(b.trace, 0, 100),
+    yieldMult,
+    unitCost: Math.round(unitCost * 100) / 100,
+    band: mode.sigma * 1.6,
+    cutFlag: cut > 0.25,
+  };
+}
