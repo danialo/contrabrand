@@ -1,22 +1,67 @@
-// M2-lite Market Memory — the market remembers your product (§2.4 brand_fit, §2.6).
-// A brand is a NAME anchored to a SIGNATURE. Reputation is earned per segment through
-// consistent sales, pays a loyalty-scaled price premium, and dilutes when you flood or
-// fake it. The same consistency builds the case file (heat.ts) — that's the engine.
+// M2 Market Memory — brand + drift & lineage (§2.5).
+// A brand is a NAME anchored to a RECIPE. A recipe is a reproducible process with
+// tolerances: stay inside and the batch IS the brand; drift and it becomes a named
+// VARIANT ("Gutter Halo") with partial equity; go too far and selling under the name
+// is self-counterfeiting. The same consistency that builds the brand builds the case.
+
+import { ratios, type Recipe } from "./recipe";
 
 export interface Brand {
-  /** the recipe signature this name was built on — sell something else under it and pay */
-  signature: string;
+  /** the recipe this name was built on — drift is measured against it */
+  anchor: Recipe;
   totalSales: number;
   rep: Record<string, number>;        // 0..100 per segment
   perSegSales: Record<string, number>;
   streetNames: Record<string, string>; // slang mutation once a market knows you
+  variants: Record<string, true>;      // lineage names already coined
   retired: boolean;
 }
 
 export type BrandBook = Record<string, Brand>;
 
+/** Drift tolerance bands (§2.5): same product / family variant / different product. */
+export const DRIFT_SAME = 0.10;
+export const DRIFT_FAMILY = 0.30;
+
 export function newBrandBook(): BrandBook {
   return {};
+}
+
+/** Recipe distance 0..1: ingredient-ratio L1 + process-mode and cut shifts. */
+export function driftDistance(a: Recipe, b: Recipe): number {
+  const ra = ratios(a.amounts), rb = ratios(b.amounts);
+  if (!ra || !rb) return 1;
+  const keys = new Set([...Object.keys(ra), ...Object.keys(rb)]);
+  let l1 = 0;
+  for (const k of keys) l1 += Math.abs((ra[k] ?? 0) - (rb[k] ?? 0));
+  let d = l1 / 2;
+  if (a.mode !== b.mode) d += 0.15;
+  d += (Math.abs(a.cutRatio - b.cutRatio) / 100) * 0.5;
+  return Math.min(1, d);
+}
+
+/** How much of the brand's equity a batch at this drift can claim. */
+export function repMultiplier(drift: number): number {
+  return drift < DRIFT_SAME ? 1 : drift < DRIFT_FAMILY ? 0.6 : 0;
+}
+
+/** The street names the variant by HOW it drifted (§2.5 lineage). */
+export function lineageName(parent: string, current: Recipe, anchor: Recipe): string {
+  const rc = ratios(current.amounts) ?? {};
+  const rap = ratios(anchor.amounts) ?? {};
+  const diff = (k: string) => (rc[k] ?? 0) - (rap[k] ?? 0);
+  if (current.mode === "Rushed" && anchor.mode !== "Rushed") return `Cracked ${parent}`;
+  if (diff("Chalk Dust") > 0.05 || current.cutRatio - anchor.cutRatio > 10) return `Gutter ${parent}`;
+  if (diff("Velvet Binder") > 0.05) return `Soft ${parent}`;
+  const potency = ["Spark Base", "Glass Bloom", "Grave Salt", "Neon Spores"]
+    .reduce((a, k) => a + diff(k), 0);
+  if (potency > 0.05) return `${parent} Rush`;
+  return `Pale ${parent}`;
+}
+
+export function brandAnchor(book: BrandBook, name: string): Recipe | null {
+  const b = book[name];
+  return b && !b.retired ? b.anchor : null;
 }
 
 export function brandRep(book: BrandBook, name: string, seg: string): number {
@@ -53,17 +98,23 @@ const SLANG: Record<string, (base: string) => string> = {
   "The Numb": b => `${b} Sleep`,
 };
 
+const copyRecipe = (r: Recipe): Recipe => ({
+  amounts: { ...r.amounts }, mode: r.mode,
+  intensity: r.intensity, cleanliness: r.cleanliness, cutRatio: r.cutRatio,
+});
+
 /**
  * Record one completed sale under a brand name. Returns flavor events for the UI.
- * - consistent signature → rep grows (Small +4 / Normal +3 / Bulk +1)
- * - Bulk while famous → dilution ("it's everywhere now")
- * - WRONG signature under the name → rep damage: you counterfeited yourself
+ * - on-recipe (drift < 0.10) → full rep growth (Small +4 / Normal +3 / Bulk +1)
+ * - family variant (< 0.30)  → half growth, lineage name coined, no damage
+ * - different product        → self-counterfeiting: rep damage
+ * - Bulk while famous        → dilution ("it's everywhere now")
  */
 export function recordBrandSale(
   book: BrandBook,
   name: string,
   seg: string,
-  opts: { signature: string; size: string; moved: number },
+  opts: { recipe: Recipe; size: string; moved: number },
 ): string[] {
   if (opts.moved <= 0) return [];
   const events: string[] = [];
@@ -71,18 +122,28 @@ export function recordBrandSale(
   let b = book[name];
   if (!b || b.retired) {
     b = book[name] = {
-      signature: opts.signature, totalSales: 0,
-      rep: {}, perSegSales: {}, streetNames: {}, retired: false,
+      anchor: copyRecipe(opts.recipe), totalSales: 0,
+      rep: {}, perSegSales: {}, streetNames: {}, variants: {}, retired: false,
     };
   }
 
-  if (opts.signature !== b.signature) {
+  const drift = driftDistance(opts.recipe, b.anchor);
+
+  if (drift >= DRIFT_FAMILY) {
     const before = b.rep[seg] ?? 0;
     b.rep[seg] = Math.max(0, before - 8);
     if (before > 10) events.push(`Buyers noticed "${name}" isn't the same stuff. Word spreads — rep took a hit.`);
   } else {
-    const growth = opts.size === "Bulk" ? 1 : opts.size === "Small" ? 4 : 3;
+    const base = opts.size === "Bulk" ? 1 : opts.size === "Small" ? 4 : 3;
+    const growth = drift >= DRIFT_SAME ? base * 0.5 : base; // variants build equity slower
     b.rep[seg] = Math.min(100, (b.rep[seg] ?? 0) + growth);
+    if (drift >= DRIFT_SAME) {
+      const lin = lineageName(name, opts.recipe, b.anchor);
+      if (!b.variants[lin]) {
+        b.variants[lin] = true;
+        events.push(`Regulars can tell this isn't quite ${name}. On the street they're calling it "${lin}."`);
+      }
+    }
     if (opts.size === "Bulk" && b.rep[seg] > 40) {
       b.rep[seg] -= 2;
       events.push(`"${name}" is getting easy to find. Bulk moves dilute the mystique.`);

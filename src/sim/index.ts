@@ -23,7 +23,10 @@ import {
   TIER_NAMES, applyDeal, applyRaid, caseStrength, caseTier, cookTick,
   heatExposure, layLow, newHeat, raidCheck, signatureKey,
 } from "./heat";
-import { brandFame, brandRep, burnBrand, newBrandBook, recordBrandSale, streetName } from "./brand";
+import {
+  brandAnchor, brandFame, brandRep, burnBrand, driftDistance, lineageName,
+  newBrandBook, recordBrandSale, repMultiplier, streetName,
+} from "./brand";
 
 // --- Compatibility shims for the vanilla sandbox UI (src/ui/app.js).
 // The UI predates the TS extraction and consumes DATA/SIM/NAMES globals;
@@ -39,5 +42,6 @@ export const SIM = {
   TIER_NAMES, newHeat, applyDeal, cookTick, layLow, heatExposure,
   caseStrength, caseTier, raidCheck, applyRaid, signatureKey,
   newBrandBook, recordBrandSale, brandRep, brandFame, streetName, burnBrand,
+  brandAnchor, driftDistance, repMultiplier, lineageName,
 };
 export const NAMES = { generate: generateName, slang: slangLine };

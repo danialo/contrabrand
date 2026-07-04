@@ -28,6 +28,8 @@ var PURITY = (() => {
     BUYERS: () => BUYERS,
     DATA: () => DATA,
     DEAL_SIZES: () => DEAL_SIZES,
+    DRIFT_FAMILY: () => DRIFT_FAMILY,
+    DRIFT_SAME: () => DRIFT_SAME,
     EFFECT_AXES: () => EFFECT_AXES,
     INGREDIENTS: () => INGREDIENTS,
     LOCATIONS: () => LOCATIONS,
@@ -42,6 +44,7 @@ var PURITY = (() => {
     applyRaid: () => applyRaid,
     archetypeRead: () => archetypeRead,
     blend: () => blend,
+    brandAnchor: () => brandAnchor,
     brandFame: () => brandFame,
     brandRep: () => brandRep,
     burnBrand: () => burnBrand,
@@ -52,11 +55,13 @@ var PURITY = (() => {
     cookTick: () => cookTick,
     cosine: () => cosine2,
     dealRisks: () => dealRisks,
+    driftDistance: () => driftDistance,
     evalSegment: () => evalSegment,
     floodPressure: () => floodPressure,
     generateName: () => generateName,
     heatExposure: () => heatExposure,
     layLow: () => layLow,
+    lineageName: () => lineageName,
     newBrandBook: () => newBrandBook,
     newHeat: () => newHeat,
     newMarket: () => newMarket,
@@ -66,6 +71,7 @@ var PURITY = (() => {
     ratios: () => ratios,
     recordBrandSale: () => recordBrandSale,
     recordSale: () => recordSale,
+    repMultiplier: () => repMultiplier,
     resolveDeal: () => resolveDeal,
     shiftTrend: () => shiftTrend,
     signatureKey: () => signatureKey,
@@ -700,14 +706,14 @@ var PURITY = (() => {
     return Object.entries(r).filter(([, v]) => v > 0.02).map(([k, v]) => `${k}:${Math.round(v * 10)}`).sort().join("|") + `|${recipe.mode}`;
   }
   function applyDeal(heat, segName, delta, opts) {
-    const { completed, signature, fame = 0, trace = 50 } = opts;
+    const { completed, signature, fame = 0, trace = 50, linkScale = 1 } = opts;
     heat.street[segName] = clamp4(
       (heat.street[segName] ?? 0) + (completed ? 0.5 : 0) + delta.street * 3,
       0,
       100
     );
     if (delta.evidence > 0) {
-      const linkRate = 0.2 + 0.6 * (trace / 100);
+      const linkRate = (0.2 + 0.6 * (trace / 100)) * linkScale;
       const linked = heat.seizuresBySignature[signature] ?? 0;
       heat.evidence = clamp4(heat.evidence + delta.evidence * 4 * (1 + linkRate * linked), 0, 100);
       heat.seizuresBySignature[signature] = linked + 1;
@@ -743,8 +749,39 @@ var PURITY = (() => {
   }
 
   // src/sim/brand.ts
+  var DRIFT_SAME = 0.1;
+  var DRIFT_FAMILY = 0.3;
   function newBrandBook() {
     return {};
+  }
+  function driftDistance(a, b) {
+    const ra = ratios(a.amounts), rb = ratios(b.amounts);
+    if (!ra || !rb) return 1;
+    const keys = /* @__PURE__ */ new Set([...Object.keys(ra), ...Object.keys(rb)]);
+    let l1 = 0;
+    for (const k of keys) l1 += Math.abs((ra[k] ?? 0) - (rb[k] ?? 0));
+    let d = l1 / 2;
+    if (a.mode !== b.mode) d += 0.15;
+    d += Math.abs(a.cutRatio - b.cutRatio) / 100 * 0.5;
+    return Math.min(1, d);
+  }
+  function repMultiplier(drift) {
+    return drift < DRIFT_SAME ? 1 : drift < DRIFT_FAMILY ? 0.6 : 0;
+  }
+  function lineageName(parent, current, anchor) {
+    const rc = ratios(current.amounts) ?? {};
+    const rap = ratios(anchor.amounts) ?? {};
+    const diff = (k) => (rc[k] ?? 0) - (rap[k] ?? 0);
+    if (current.mode === "Rushed" && anchor.mode !== "Rushed") return `Cracked ${parent}`;
+    if (diff("Chalk Dust") > 0.05 || current.cutRatio - anchor.cutRatio > 10) return `Gutter ${parent}`;
+    if (diff("Velvet Binder") > 0.05) return `Soft ${parent}`;
+    const potency = ["Spark Base", "Glass Bloom", "Grave Salt", "Neon Spores"].reduce((a, k) => a + diff(k), 0);
+    if (potency > 0.05) return `${parent} Rush`;
+    return `Pale ${parent}`;
+  }
+  function brandAnchor(book, name) {
+    const b = book[name];
+    return b && !b.retired ? b.anchor : null;
   }
   function brandRep(book, name, seg) {
     const b = book[name];
@@ -772,27 +809,44 @@ var PURITY = (() => {
     "The Desperate": (b) => `Street ${b}`,
     "The Numb": (b) => `${b} Sleep`
   };
+  var copyRecipe = (r) => ({
+    amounts: { ...r.amounts },
+    mode: r.mode,
+    intensity: r.intensity,
+    cleanliness: r.cleanliness,
+    cutRatio: r.cutRatio
+  });
   function recordBrandSale(book, name, seg, opts) {
     if (opts.moved <= 0) return [];
     const events = [];
     let b = book[name];
     if (!b || b.retired) {
       b = book[name] = {
-        signature: opts.signature,
+        anchor: copyRecipe(opts.recipe),
         totalSales: 0,
         rep: {},
         perSegSales: {},
         streetNames: {},
+        variants: {},
         retired: false
       };
     }
-    if (opts.signature !== b.signature) {
+    const drift = driftDistance(opts.recipe, b.anchor);
+    if (drift >= DRIFT_FAMILY) {
       const before = b.rep[seg] ?? 0;
       b.rep[seg] = Math.max(0, before - 8);
       if (before > 10) events.push(`Buyers noticed "${name}" isn't the same stuff. Word spreads \u2014 rep took a hit.`);
     } else {
-      const growth = opts.size === "Bulk" ? 1 : opts.size === "Small" ? 4 : 3;
+      const base = opts.size === "Bulk" ? 1 : opts.size === "Small" ? 4 : 3;
+      const growth = drift >= DRIFT_SAME ? base * 0.5 : base;
       b.rep[seg] = Math.min(100, (b.rep[seg] ?? 0) + growth);
+      if (drift >= DRIFT_SAME) {
+        const lin = lineageName(name, opts.recipe, b.anchor);
+        if (!b.variants[lin]) {
+          b.variants[lin] = true;
+          events.push(`Regulars can tell this isn't quite ${name}. On the street they're calling it "${lin}."`);
+        }
+      }
       if (opts.size === "Bulk" && b.rep[seg] > 40) {
         b.rep[seg] -= 2;
         events.push(`"${name}" is getting easy to find. Bulk moves dilute the mystique.`);
@@ -857,7 +911,11 @@ var PURITY = (() => {
     brandRep,
     brandFame,
     streetName,
-    burnBrand
+    burnBrand,
+    brandAnchor,
+    driftDistance,
+    repMultiplier,
+    lineageName
   };
   var NAMES = { generate: generateName, slang: slangLine };
   return __toCommonJS(index_exports);

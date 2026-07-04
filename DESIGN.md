@@ -1,12 +1,13 @@
 # PURITY — Design Doc (v0.9)
 
-> **STATUS: M2-lite Market Memory live** (`src/ui/index.html`) — M1.5 heat passed its
-> career playtest; brand is now real: per-segment reputation with loyalty-scaled price
-> premium (§2.4 brand_fit implemented), repeat-buyer pull, bulk dilution,
-> self-counterfeit damage, street-name mutation, and 🔥 burn-brand as the §4.7.6 valve.
-> **The central engine is closed and under test: the same consistency that builds the
-> brand builds the case.** Playable question: *do I feel the pull to stay consistent for
-> the premium while watching the file thicken — and does burning my own brand hurt?*
+> **STATUS: M2 Market Memory complete** (`src/ui/index.html`) — brand reputation +
+> per-profile saturation + **recipe drift & lineage (§2.5)** all live. A brand is a name
+> anchored to a recipe with tolerance bands: on-recipe = full equity; drift < 0.30 =
+> named family variant ("Gutter Halo", 60% premium, half-rate rep growth, *reduced but
+> real* evidence linking); beyond = self-counterfeit. **The central engine is closed:
+> the same consistency that builds the brand builds the case — and drift is the graded
+> dial between them.** Playable question: *does managing a product family (flagship +
+> variants) feel like running a real product line?*
 
 *Working title. A production-first drug-manufacturing simulation.*
 
