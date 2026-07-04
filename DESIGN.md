@@ -302,10 +302,14 @@ Appendix A2.
 
 ### Saturation & novelty decay — why hot profiles cool off
 
-Each segment has finite appetite per window. Supply matching a profile — from *you and every
-rival* — floods it, the clearing price sags, then recovers as the market digests. Novelty
-decays with familiarity. Chase the trend and you race everyone to the bottom; find an
-*underserved* profile and you print money until others notice.
+Each segment has finite appetite per window, and it **remembers what flooded in, per
+profile**: recent supply is stored as effect-profiles with volume weights, and a product's
+novelty is computed against that memory (similarity² × weight). Your glut craters products
+*like* yours; an unrelated line in the same segment stays fresh — but near-identical
+tweaks still compete, so there's no dodging saturation with cosmetic recipe changes.
+The clearing price sags with novelty, then recovers as the market digests (the cook
+clock). Chase the trend and you race everyone to the bottom; find an *underserved*
+profile and you print money until others notice.
 
 ## 2.5 Recipe Drift & Tolerances (the killer mechanic)
 
