@@ -31,7 +31,7 @@ import {
   newBrandBook, recordBrandSale, repMultiplier, streetName,
 } from "./brand";
 import { DEALS_PER_DAY, dayTick, dealTick, newClock } from "./clock";
-import { DEFAULT_SITE, SITES, overCapacity, raidLosses, siteDailyCost } from "./sites";
+import { DEFAULT_SITE, SITES, STARTING_CASH, overCapacity, raidLosses, siteDailyCost } from "./sites";
 import { EQUIPMENT, GEAR_SLOTS, SLOT_LABELS, gearMods, gearValue, newFreeLoadout } from "./equipment";
 import { applyPaperTrail } from "./heat";
 
@@ -52,7 +52,7 @@ export const SIM = {
   newBrandBook, recordBrandSale, brandRep, brandFame, streetName, burnBrand,
   brandAnchor, driftDistance, repMultiplier, lineageName,
   DEALS_PER_DAY, newClock, dealTick, dayTick,
-  DEFAULT_SITE, GEAR_SLOTS, SLOT_LABELS, siteDailyCost, overCapacity, raidLosses,
+  DEFAULT_SITE, STARTING_CASH, GEAR_SLOTS, SLOT_LABELS, siteDailyCost, overCapacity, raidLosses,
   gearMods, gearValue, newFreeLoadout, applyPaperTrail,
 };
 export const NAMES = { generate: generateName, slang: slangLine };

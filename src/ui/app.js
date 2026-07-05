@@ -18,7 +18,7 @@
     prevTier: 0,
     sales: [],
     stock: 0,   // units remaining in the current rolled batch
-    cash: 1500, // the bankroll — cooking SPENDS, selling earns; a seized batch is sunk cost
+    cash: SIM.STARTING_CASH, // cooking SPENDS, selling earns; a seized batch is sunk cost
     // M3 — the physical operation. Site + gear shape every cook; a raid takes what's
     // on site. Tier-0 gear is free (anti-death): you can always scrounge jars.
     site: SIM.DEFAULT_SITE,

@@ -8,7 +8,7 @@ import {
   EQUIPMENT, GEAR_SLOTS, SEGMENTS, SITES, applyDeal, applyPaperTrail, caseStrength,
   caseTier, computeProduct, cookTick, dayTick, dealTick, evalSegment, gearValue,
   newClock, newFreeLoadout, newHeat, newMarket, overCapacity, raidLosses, recordSale,
-  resolveDeal, siteDailyCost, type Recipe,
+  resolveDeal, siteDailyCost, STARTING_CASH, type Recipe,
 } from "../src/sim";
 
 const ALL_INGREDIENTS = ["Spark Base", "Velvet Binder", "Glass Bloom", "Grave Salt", "Neon Spores", "Chalk Dust"];
@@ -102,6 +102,20 @@ describe("M3 #3: the moderate-play contract holds at the Workshop", () => {
     const clock = newClock(), market = newMarket();
     for (let i = 0; i < 30; i++) dayTick(clock, h, market); // a month of laying low
     expect(h.identity).toBe(0);
+  });
+});
+
+describe("Starting stakes (playtest: '$1,500 has nothing at stake up front')", () => {
+  it("the opening is a decision: starting cash cannot cover a full premium cook at the Basement", () => {
+    const halo = computeProduct(HALO, false, { site: SQUAT })!;
+    expect(STARTING_CASH).toBeLessThan(Math.round(halo.unitCost * halo.batchUnits));
+  });
+
+  it("but stays safely above the pinned post-raid recovery floor", () => {
+    expect(STARTING_CASH).toBeGreaterThanOrEqual(2 * 250); // the floor proven viable below
+    const scrappy = computeProduct(SCRAPPY, false, { site: SQUAT })!;
+    // and a scrappy opening cook leaves most of the bankroll standing
+    expect(Math.round(scrappy.unitCost * scrappy.batchUnits)).toBeLessThan(STARTING_CASH / 4);
   });
 });
 
