@@ -245,16 +245,21 @@ var CONTRABRAND = (() => {
     // wallet, scene-loyal, terrified of bad trips, and the only crowd that PUNISHES
     // addictiveness — which Neon Spores is the only ingredient to lower. They define
     // each other, like Grave Salt and The Numb.
+    // Retuned same day (playtest: "make a batch of 45 and sell 5"): they are the ONLY
+    // buyer of the psychedelic axis — monopsony demand must pay premium and absorb a
+    // batch, or the segment is a trap. Wallet to Connoisseur tier; tox punished ONCE
+    // (the bad-trip cliff), not twice; positive weights raised so an ideal product
+    // fits like ideal products fit elsewhere. addict −0.20 stays — that's who they are.
     "Psychonauts": {
       preferred: [5, 25, 65, 10],
-      appetite: 30,
-      elasticity: 0.35,
+      appetite: 35,
+      elasticity: 0.2,
       loyalty: 0.7,
       toxThreshold: 30,
       toxSoftness: 8,
       purityFloor: 45,
       scandal: "high",
-      weights: { pot: 0.15, pur: 0.2, smooth: 0.2, stab: 0.15, addict: -0.2, tox: -0.4 }
+      weights: { pot: 0.1, pur: 0.3, smooth: 0.3, stab: 0.2, addict: -0.2, tox: -0.15 }
     }
   };
 
