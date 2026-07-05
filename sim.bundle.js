@@ -26,6 +26,7 @@ var CONTRABRAND = (() => {
     BASE_BATCH_UNITS: () => BASE_BATCH_UNITS,
     BASE_VALUE: () => BASE_VALUE,
     BUYERS: () => BUYERS,
+    CHANNELS: () => CHANNELS,
     DATA: () => DATA,
     DEALS_PER_DAY: () => DEALS_PER_DAY,
     DEAL_SIZES: () => DEAL_SIZES,
@@ -48,6 +49,11 @@ var CONTRABRAND = (() => {
     SLOT_LABELS: () => SLOT_LABELS,
     STARTING_CASH: () => STARTING_CASH,
     TIER_NAMES: () => TIER_NAMES,
+    TRUST_AMBUSH: () => TRUST_AMBUSH,
+    TRUST_DIRTY: () => TRUST_DIRTY,
+    TRUST_FULFILL: () => TRUST_FULFILL,
+    TRUST_MISS: () => TRUST_MISS,
+    acceptOrder: () => acceptOrder,
     applyDeal: () => applyDeal,
     applyPaperTrail: () => applyPaperTrail,
     applyRaid: () => applyRaid,
@@ -59,6 +65,8 @@ var CONTRABRAND = (() => {
     burnBrand: () => burnBrand,
     caseStrength: () => caseStrength,
     caseTier: () => caseTier,
+    channelUnlocked: () => channelUnlocked,
+    checkSpec: () => checkSpec,
     computeProduct: () => computeProduct,
     conspicuousness: () => conspicuousness,
     cookTick: () => cookTick,
@@ -69,6 +77,7 @@ var CONTRABRAND = (() => {
     driftDistance: () => driftDistance,
     evalSegment: () => evalSegment,
     floodPressure: () => floodPressure,
+    fulfillOrder: () => fulfillOrder,
     gearMods: () => gearMods,
     gearValue: () => gearValue,
     generateName: () => generateName,
@@ -76,6 +85,7 @@ var CONTRABRAND = (() => {
     layLow: () => layLow,
     lineageName: () => lineageName,
     newBrandBook: () => newBrandBook,
+    newChannelBook: () => newChannelBook,
     newClock: () => newClock,
     newFreeLoadout: () => newFreeLoadout,
     newHeat: () => newHeat,
@@ -89,13 +99,16 @@ var CONTRABRAND = (() => {
     recordBrandSale: () => recordBrandSale,
     recordSale: () => recordSale,
     repMultiplier: () => repMultiplier,
+    reqLabel: () => reqLabel,
     resolveDeal: () => resolveDeal,
+    rollOrder: () => rollOrder,
     shiftTrend: () => shiftTrend,
     signatureKey: () => signatureKey,
     siteDailyCost: () => siteDailyCost,
     slangLine: () => slangLine,
     streetName: () => streetName,
     streetRead: () => streetRead,
+    tickChannels: () => tickChannels,
     tickMarket: () => tickMarket
   });
 
@@ -1083,6 +1096,266 @@ var CONTRABRAND = (() => {
     return { stockLost: stock, stockValue, gearValue: gv, fine, total: stockValue + gv + fine };
   }
 
+  // src/sim/channels.ts
+  var QLABEL = {
+    pot: "potency",
+    pur: "purity",
+    smooth: "smoothness",
+    stab: "stability",
+    addict: "addictiveness",
+    tox: "toxicity"
+  };
+  function reqLabel(r) {
+    if (r.kind === "effect-min") return `${EFFECT_AXES[r.key]} \u2265 ${r.value}`;
+    return `${QLABEL[r.key]} ${r.kind === "quality-min" ? "\u2265" : "\u2264"} ${r.value}`;
+  }
+  function checkSpec(product, reqs) {
+    const lines = reqs.map((r) => {
+      const actual = r.kind === "effect-min" ? product.effects[r.key] : product.quality[r.key];
+      const pass = r.kind === "quality-max" ? actual <= r.value : actual >= r.value;
+      return { label: reqLabel(r), actual: Math.round(actual * 10) / 10, pass };
+    });
+    return { pass: lines.every((l) => l.pass), lines };
+  }
+  var CHANNELS = {
+    "Street Crew": {
+      name: "Street Crew",
+      segment: "Grinders",
+      payMult: 0.85,
+      unlockRep: 15,
+      unlockFame: 0,
+      needsFamily: false,
+      sizeMin: 80,
+      sizeMax: 220,
+      deadlineMin: 3,
+      deadlineMax: 5,
+      offerEveryDays: 4,
+      // Redline 1: junk welcome, garbage isn't — a channel, not a disposal chute.
+      baseReqs: [
+        { kind: "quality-min", key: "pot", value: 35 },
+        { kind: "quality-max", key: "tox", value: 75 }
+      ],
+      variantReqs: [
+        { kind: "quality-min", key: "stab", value: 25 },
+        { kind: "quality-min", key: "pot", value: 45 },
+        { kind: "quality-max", key: "tox", value: 60 },
+        { kind: "effect-min", key: 0, value: 35 }
+        // stimulant
+      ],
+      risk: { visibility: 26, streetMult: 1.5, identityMult: 1.6, evidenceMult: 2 },
+      dirtyRepDamage: 5,
+      blurb: "they move weight fast and ask questions never \u2014 until someone's parked outside"
+    },
+    "Wellness Distributor": {
+      name: "Wellness Distributor",
+      segment: "Wellness Crowd",
+      payMult: 1.35,
+      unlockRep: 30,
+      unlockFame: 0,
+      needsFamily: true,
+      sizeMin: 50,
+      sizeMax: 140,
+      deadlineMin: 5,
+      deadlineMax: 7,
+      offerEveryDays: 4,
+      baseReqs: [
+        // sed ≥ 30, not 40: Grave Salt is the only sedative source and its tox shadow
+        // makes sed 40 + tox ≤ 30 unsatisfiable — a spec no honest recipe can pass is
+        // dead content AND a permanently locked channel (family evidence checks baseReqs).
+        { kind: "effect-min", key: 3, value: 30 },
+        // sedative
+        { kind: "quality-max", key: "tox", value: 30 },
+        { kind: "quality-min", key: "pur", value: 60 },
+        { kind: "quality-min", key: "smooth", value: 50 }
+      ],
+      variantReqs: [
+        { kind: "quality-min", key: "smooth", value: 60 },
+        { kind: "quality-max", key: "tox", value: 22 },
+        { kind: "quality-max", key: "addict", value: 35 },
+        { kind: "quality-min", key: "stab", value: 45 }
+      ],
+      risk: { visibility: 10, streetMult: 0.5, identityMult: 1, evidenceMult: 1 },
+      dirtyRepDamage: 20,
+      blurb: "quiet, professional, and very attached to their reputation \u2014 and to yours"
+    },
+    "Connoisseur Circle": {
+      name: "Connoisseur Circle",
+      segment: "Connoisseurs",
+      payMult: 1.8,
+      unlockRep: 35,
+      unlockFame: 5,
+      needsFamily: true,
+      sizeMin: 25,
+      sizeMax: 60,
+      deadlineMin: 4,
+      deadlineMax: 6,
+      offerEveryDays: 4,
+      baseReqs: [
+        { kind: "quality-min", key: "pur", value: 70 },
+        { kind: "quality-min", key: "smooth", value: 55 },
+        { kind: "quality-max", key: "tox", value: 20 }
+      ],
+      variantReqs: [
+        { kind: "effect-min", key: 1, value: 40 },
+        // euphoria
+        { kind: "effect-min", key: 0, value: 30 },
+        // stimulant
+        { kind: "quality-min", key: "pur", value: 78 },
+        { kind: "quality-min", key: "smooth", value: 65 }
+      ],
+      risk: { visibility: 6, streetMult: 0.2, identityMult: 1.3, evidenceMult: 0.8 },
+      dirtyRepDamage: 30,
+      blurb: "small orders, absurd prices, zero forgiveness \u2014 they know exactly who you are"
+    }
+  };
+  var TRUST_FULFILL = 12;
+  var TRUST_MISS = 25;
+  var TRUST_DIRTY = 35;
+  var TRUST_AMBUSH = 10;
+  function newChannelBook() {
+    const book = {};
+    for (const name in CHANNELS) book[name] = { trust: 0, offer: null, active: null, nextOfferDay: 1 };
+    return book;
+  }
+  var clamp5 = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+  function channelUnlocked(def, brands) {
+    let repNow = 0, fameNow = 0, familyOk = !def.needsFamily;
+    for (const name in brands) {
+      const b = brands[name];
+      if (b.retired) continue;
+      repNow = Math.max(repNow, b.rep[def.segment] ?? 0);
+      fameNow = Math.max(fameNow, brandFame(brands, name));
+      if (def.needsFamily && !familyOk) {
+        const p = computeProduct(b.anchor, false);
+        if (p && checkSpec(p, def.baseReqs).pass) familyOk = true;
+      }
+    }
+    return {
+      unlocked: repNow >= def.unlockRep && fameNow >= def.unlockFame && familyOk,
+      repNow,
+      fameNow,
+      familyOk
+    };
+  }
+  function rollOrder(def, trust, rng = Math.random) {
+    const size = def.sizeMin + (def.sizeMax - def.sizeMin) * clamp5(trust / 100, 0, 1);
+    const units = Math.max(5, Math.round(size * (0.85 + 0.3 * rng())));
+    const deadlineDays = def.deadlineMin + Math.floor(rng() * (def.deadlineMax - def.deadlineMin + 1));
+    const extra = def.variantReqs[Math.floor(rng() * def.variantReqs.length)];
+    return {
+      channel: def.name,
+      segment: def.segment,
+      units,
+      unitPrice: Math.round(def.payMult * BASE_VALUE * 100) / 100,
+      deadlineDays,
+      dueDay: null,
+      reqs: [...def.baseReqs, extra]
+    };
+  }
+  function tickChannels(book, brands, day, rng = Math.random) {
+    const events = [];
+    for (const name in CHANNELS) {
+      const def = CHANNELS[name];
+      const st = book[name];
+      if (st.active && st.active.dueDay !== null && day > st.active.dueDay) {
+        st.trust = clamp5(st.trust - TRUST_MISS, 0, 100);
+        events.push(`You missed the ${name}'s deadline (${st.active.units}u). Word travels \u2014 trust ${st.trust}.`);
+        st.active = null;
+      }
+      const status = channelUnlocked(def, brands);
+      if (!status.unlocked) {
+        st.offer = null;
+        continue;
+      }
+      if (day >= st.nextOfferDay) {
+        const first = st.offer === null && st.trust === 0;
+        st.offer = rollOrder(def, st.trust, rng);
+        st.nextOfferDay = day + def.offerEveryDays;
+        if (first) events.push(`Word from the ${name}: they've heard of your product. First offer is on the table.`);
+      }
+    }
+    return events;
+  }
+  function acceptOrder(book, channelName, day) {
+    const st = book[channelName];
+    if (!st || !st.offer || st.active) return null;
+    st.active = { ...st.offer, dueDay: day + st.offer.deadlineDays };
+    st.offer = null;
+    return st.active;
+  }
+  function fulfillOrder(book, channelName, product, brands, brandName, opts = {}) {
+    const { fame = 0, rng = Math.random } = opts;
+    const def = CHANNELS[channelName];
+    const st = book[channelName];
+    if (!def || !st || !st.active) return null;
+    const order = st.active;
+    const spec = checkSpec(product, order.reqs);
+    if (!spec.pass) {
+      st.trust = clamp5(st.trust - TRUST_DIRTY, 0, 100);
+      st.active = null;
+      const b = brands[brandName];
+      if (b && !b.retired && def.dirtyRepDamage > 0) {
+        b.rep[def.segment] = Math.max(0, (b.rep[def.segment] ?? 0) - def.dirtyRepDamage);
+      }
+      const failed = spec.lines.filter((l) => !l.pass).map((l) => l.label).join(", ");
+      return {
+        outcome: "Rejected at the Door",
+        pay: 0,
+        unitsLost: 0,
+        unitsReturned: true,
+        trustDelta: -TRUST_DIRTY,
+        repDamage: def.dirtyRepDamage,
+        heatDelta: { street: 1, evidence: 0, identity: 0 },
+        read: [
+          `The ${channelName} assayed the product and handed it back. Failed: ${failed}.`,
+          `They remember being insulted. Trust ${st.trust}.`
+        ]
+      };
+    }
+    const pressure = (def.risk.visibility + product.trace * 0.2 + fame) / 400;
+    const pAmbush = clamp5(pressure * (order.units / 80), 0, 0.2);
+    const pWatched = clamp5((def.risk.visibility + fame * 2) / 200, 0, 0.35);
+    const pay = Math.round(order.units * order.unitPrice);
+    if (rng() < pAmbush) {
+      st.trust = clamp5(st.trust - TRUST_AMBUSH, 0, 100);
+      st.active = null;
+      return {
+        outcome: "Handoff Ambushed",
+        pay: 0,
+        unitsLost: order.units,
+        unitsReturned: false,
+        trustDelta: -TRUST_AMBUSH,
+        repDamage: 0,
+        heatDelta: {
+          street: 2 * def.risk.streetMult,
+          evidence: 2 * def.risk.evidenceMult * (order.units / 50),
+          // scales with units (#7)
+          identity: 1 * def.risk.identityMult
+        },
+        read: [
+          `The meet was burned. ${order.units}u went into an evidence locker in one photograph.`,
+          `Nobody's sure who talked. The ${channelName} is spooked \u2014 trust ${st.trust}.`
+        ]
+      };
+    }
+    st.trust = clamp5(st.trust + TRUST_FULFILL, 0, 100);
+    st.active = null;
+    const watched = rng() < pWatched;
+    return {
+      outcome: watched ? "Delivered \u2014 Watched" : "Delivered",
+      pay,
+      unitsLost: 0,
+      unitsReturned: false,
+      trustDelta: TRUST_FULFILL,
+      repDamage: 0,
+      heatDelta: watched ? { street: 1 * def.risk.streetMult, evidence: 0, identity: 1 * def.risk.identityMult } : { street: 0, evidence: 0, identity: 0 },
+      read: watched ? [`${order.units}u delivered for $${pay.toLocaleString()}. Someone clocked the handoff \u2014 a face got attached to a rumor.`] : [
+        `${order.units}u delivered for $${pay.toLocaleString()}. Clean. This is what a relationship is for.`,
+        `Trust ${st.trust} \u2014 the next order will be bigger.`
+      ]
+    };
+  }
+
   // src/sim/index.ts
   var DATA = {
     ingredients: INGREDIENTS,
@@ -1092,7 +1365,8 @@ var CONTRABRAND = (() => {
     buyers: BUYERS,
     dealSizes: DEAL_SIZES,
     sites: SITES,
-    equipment: EQUIPMENT
+    equipment: EQUIPMENT,
+    channels: CHANNELS
   };
   var SIM = {
     QKEYS,
@@ -1144,7 +1418,14 @@ var CONTRABRAND = (() => {
     gearMods,
     gearValue,
     newFreeLoadout,
-    applyPaperTrail
+    applyPaperTrail,
+    newChannelBook,
+    channelUnlocked,
+    tickChannels,
+    acceptOrder,
+    fulfillOrder,
+    checkSpec,
+    reqLabel
   };
   var NAMES = { generate: generateName, slang: slangLine };
   return __toCommonJS(index_exports);

@@ -26,6 +26,7 @@
     gearOwned: { heat: [true, false, false], glass: [true, false, false] },
     paperTrail: 0, // cumulative identity from the lab's paper — attributed in the case file
     cookedSig: null, // signature of the batch in stock — same-sig cooks stack, others write off
+    channels: SIM.newChannelBook(), // M3.5 — earned demand: channels + standing orders
   };
   for (const ing in DATA.ingredients) state.amounts[ing] = 0;
   state.amounts["Spark Base"] = 40; // something on screen at load
@@ -74,6 +75,15 @@
     const rent = DATA.sites[state.site].rent;
     if (rent > 0) state.cash -= rent;
     return rent;
+  }
+
+  // M3.5: the channel world moves on the same clock — deadlines expire, offers land.
+  const CHANNEL_BY_SEG = {};
+  for (const cn in DATA.channels) CHANNEL_BY_SEG[DATA.channels[cn].segment] = DATA.channels[cn];
+
+  function channelNews() {
+    const news = SIM.tickChannels(state.channels, state.brands, state.clock.day);
+    return news.length ? " " + news.join(" ") : "";
   }
 
   const labBox = $("lab");
@@ -142,7 +152,7 @@
     // moving day: the lab packs into boxes — a full day passes, and the new rent starts
     SIM.dayTick(state.clock, state.heatState, state.market);
     chargeRent();
-    $("flavor").textContent = `Moving day — Day ${state.clock.day}. ${s.blurb}.`;
+    $("flavor").textContent = `Moving day — Day ${state.clock.day}. ${s.blurb}.` + channelNews();
     renderLab(); renderHeat(); refresh(true);
   }
 
@@ -283,8 +293,136 @@
       btn.disabled = !state.actual || !r.purityOk || r.estUnits <= 0 || state.stock <= 0;
       btn.addEventListener("click", () => sell(segName, r));
       div.append(btn);
+      // M3.5: the segment's deep pool — channel state renders on the existing card
+      const chDef = CHANNEL_BY_SEG[segName];
+      if (chDef) div.append(renderChannelBlock(chDef, product));
       box.append(div);
     }
+  }
+
+  // ---------- M3.5: channels + standing orders (on the segment cards, no new panel)
+  function specLinesHtml(specProduct, reqs) {
+    const spec = SIM.checkSpec(specProduct, reqs);
+    return spec.lines.map(l =>
+      `<span class="${l.pass ? "good" : "warn"}">${l.pass ? "✓" : "✗"} ${l.label} <span class="dim">(${l.actual})</span></span>`
+    ).join(" · ");
+  }
+
+  function renderChannelBlock(def, product) {
+    const st = state.channels[def.name];
+    const el = document.createElement("div");
+    el.className = "channel";
+    const specProduct = state.actual || product; // the batch you'd actually hand over
+
+    if (st.active) {
+      const o = st.active;
+      const daysLeft = o.dueDay - state.clock.day;
+      const enough = state.actual && state.stock >= o.units;
+      const spec = state.actual ? SIM.checkSpec(state.actual, o.reqs) : null;
+      el.innerHTML =
+        `<div><b>&#128230; ${def.name}</b> — committed: <b>${o.units}u @ $${o.unitPrice}/u</b> ` +
+        `= $${Math.round(o.units * o.unitPrice).toLocaleString()} · ` +
+        `<span class="${daysLeft <= 1 ? "warn" : "dim"}">due day ${o.dueDay} (${daysLeft}d left)</span></div>` +
+        `<div>${specLinesHtml(specProduct, o.reqs)}</div>` +
+        `<div class="dim">stock ${state.stock}/${o.units}u needed · trust ${st.trust}</div>`;
+      const btn = document.createElement("button");
+      const dirty = spec && !spec.pass;
+      btn.textContent = dirty ? "Deliver anyway (FAILS their spec)" : `Deliver ${o.units}u`;
+      btn.disabled = !enough;
+      btn.title = !state.actual ? "cook the product first"
+        : !enough ? `need ${o.units}u on hand — you have ${state.stock}`
+        : dirty ? "they will assay it, refuse it, and remember being insulted" : "";
+      if (dirty) btn.style.borderColor = "#c05b5b";
+      btn.addEventListener("click", () => deliverOrder(def.name));
+      el.append(btn);
+      return el;
+    }
+
+    if (st.offer) {
+      const o = st.offer;
+      el.innerHTML =
+        `<div><b>&#128203; ${def.name}</b> offers: <b>${o.units}u @ $${o.unitPrice}/u</b> ` +
+        `= $${Math.round(o.units * o.unitPrice).toLocaleString()} · ${o.deadlineDays} days once accepted · trust ${st.trust}</div>` +
+        `<div>${specLinesHtml(specProduct, o.reqs)}</div>` +
+        `<div class="dim">${def.blurb}</div>`;
+      const btn = document.createElement("button");
+      btn.textContent = "Accept the order";
+      btn.addEventListener("click", () => {
+        SIM.acceptOrder(state.channels, def.name, state.clock.day);
+        $("flavor").textContent =
+          `Committed: ${o.units}u to the ${def.name} by day ${state.clock.day + o.deadlineDays}. A missed deadline is remembered.`;
+        refresh(true); renderHeat();
+      });
+      el.append(btn);
+      return el;
+    }
+
+    const un = SIM.channelUnlocked(def, state.brands);
+    const parts = [`rep ${Math.round(un.repNow)}/${def.unlockRep}`];
+    if (def.unlockFame > 0) parts.push(`fame ${un.fameNow}/${def.unlockFame}`);
+    if (def.needsFamily && !un.familyOk) parts.push(`<span class="warn">needs a proven family that meets their standards</span>`);
+    el.innerHTML = `<div class="dim">&#128274; ${def.name} — buys in weight, doesn't know you yet · ${parts.join(" · ")}</div>`;
+    return el;
+  }
+
+  function deliverOrder(chName) {
+    const def = DATA.channels[chName];
+    const st = state.channels[chName];
+    const order = st.active;
+    const product = state.actual;
+    if (!def || !order || !product || state.stock < order.units) return;
+    const brand = $("brandName").value || state.genName;
+
+    const res = SIM.fulfillOrder(state.channels, chName, product, state.brands, brand,
+      { fame: brandFame(brand) });
+    if (!res) return;
+
+    if (res.pay > 0) { state.stock -= order.units; state.cash += res.pay; }
+    else if (res.unitsLost > 0) { state.stock -= res.unitsLost; } // ambush: gone, unpaid
+    // rejection: unitsReturned — the stock stays yours
+
+    // heat lands through the same signature system as retail (family-aware)
+    const drift = driftInfo();
+    const inFamily = drift && drift.d < 0.30;
+    const hr = SIM.applyDeal(state.heatState, def.segment, res.heatDelta, {
+      completed: res.pay > 0,
+      signature: inFamily ? drift.anchorSig : SIM.signatureKey(currentRecipe()),
+      fame: brandFame(brand),
+      trace: product.trace,
+      linkScale: inFamily ? Math.max(0.4, 1 - drift.d * 2) : 1,
+    });
+
+    // one handoff, one deal slot — commitments cost the same time everything does
+    if (SIM.dealTick(state.clock, state.heatState, state.market)) {
+      const rent = chargeRent();
+      res.read.push(`The day turns — Day ${state.clock.day}.` + (rent ? ` Rent −$${rent}.` : "") + channelNews());
+    }
+
+    state.sales.unshift({
+      brand, segment: def.segment,
+      deal: `${chName} — standing order`,
+      exposure: "—",
+      outcome: res.outcome,
+      bad: res.pay === 0,
+      moved: res.unitsLost > 0 ? `0u (−${res.unitsLost} lost)` : res.pay > 0 ? `${order.units}u` : "0u (returned)",
+      revenue: res.pay,
+      heat: `+${res.heatDelta.street.toFixed(1)}/+${res.heatDelta.evidence.toFixed(1)}/+${res.heatDelta.identity.toFixed(1)}`,
+    });
+
+    $("saleResultWrap").style.display = "block";
+    $("saleResult").innerHTML =
+      `<h2>Standing Order: “${brand}” → ${chName}</h2>` +
+      `<div><b>${res.outcome}</b>` + (res.pay > 0 ? ` · <b>$${res.pay.toLocaleString()}</b>` : "") +
+      (res.trustDelta ? ` · trust ${res.trustDelta > 0 ? "+" : ""}${res.trustDelta}` : "") +
+      (res.repDamage ? ` · <span class="warn">rep −${res.repDamage} with ${def.segment}</span>` : "") + `</div>` +
+      res.read.map(l => `<div class="dim" style="margin-top:4px">${l}</div>`).join("") +
+      `<div class="warn" style="margin-top:4px">${heatAttribution(hr, def.segment)}</div>` +
+      `<div class="dim" style="margin-top:2px">stock remaining: ${state.stock}u</div>`;
+    renderSalesHistory();
+    renderNotebook();
+    renderHeat();
+    announceTier();
+    refresh(true);
   }
 
   // ---------- deal setup (§4.6) ----------
@@ -364,11 +502,16 @@
       `<span class="dim">(case ${SIM.caseStrength(h).toFixed(0)}) · ` +
       `evidence ${h.evidence.toFixed(0)} · identity ${h.identity.toFixed(0)}</span>`;
     const rent = DATA.sites[state.site].rent;
+    // M3.5: live commitments belong in the vital signs — a deadline is a debt
+    const commits = Object.entries(state.channels)
+      .filter(([, s]) => s.active)
+      .map(([n, s]) => `${s.active.units}u ${DATA.channels[n].segment} due d${s.active.dueDay}`);
     $("wallet").innerHTML =
       `Day ${state.clock.day} <span class="dim">(${state.clock.dealsToday}/${SIM.DEALS_PER_DAY} deals)</span> · ` +
       `${state.site}${rent ? ` <span class="dim">rent $${rent}/day</span>` : ""} · ` +
       `&#128176; $${state.cash.toLocaleString()} &nbsp; &#128230; ` +
-      (state.actual ? `${state.stock}u in stock` : `no batch cooked`);
+      (state.actual ? `${state.stock}u in stock` : `no batch cooked`) +
+      (commits.length ? ` &nbsp;&#128203; <span class="warn">${commits.join(" · ")}</span>` : "");
     $("layLow").disabled = state.cash < 150;
     renderCaseFile();
   }
@@ -434,9 +577,9 @@
     state.prevTier = tier;
   }
 
-  function renderSaleResult(res, brand, segName, hr) {
-    $("saleResultWrap").style.display = "block";
-    // L1: every point attributed to its source — silent pool growth reads as a bug.
+  // L1: every point attributed to its source — silent pool growth reads as a bug.
+  // Shared by retail sales and standing-order deliveries (M3.5).
+  function heatAttribution(hr, segName) {
     const heatLines = [];
     if (hr.street > 0.01)
       heatLines.push(`street +${hr.street.toFixed(1)} — ${segName} saw the handoff`);
@@ -447,9 +590,14 @@
       heatLines.push(`identity +${hr.identityFromEvent.toFixed(1)} — someone can put a name to your face`);
     if (hr.identityFromFame > 0.01)
       heatLines.push(`identity +${hr.identityFromFame.toFixed(2)} — the fame tax: a product asked for by name points at its maker`);
-    const heatStr = heatLines.length
+    return heatLines.length
       ? heatLines.map(l => `⚠ ${l}`).join("<br>")
       : "no heat created";
+  }
+
+  function renderSaleResult(res, brand, segName, hr) {
+    $("saleResultWrap").style.display = "block";
+    const heatStr = heatAttribution(hr, segName);
     $("saleResult").innerHTML =
       `<h2>Sale Result: “${brand}” → ${segName}</h2>` +
       `<div><b>${res.outcome}</b> · exposure ${res.risks.exposure.toFixed(0)} · ` +
@@ -577,6 +725,7 @@
     // there's a warrant out, cooking is when they hit the lab.
     SIM.dayTick(state.clock, state.heatState, state.market);
     chargeRent();
+    const chNews = channelNews();
     if (SIM.raidCheck(state.heatState)) {
       // M3: a raid takes everything ON SITE — stock, gear, fine. The loss is
       // player-authored: it equals what you chose to concentrate in one place.
@@ -623,7 +772,8 @@
     $("flavor").textContent = `Cooked ${actual.batchUnits}u for $${cookCost.toLocaleString()}.` +
       (writtenOff > 0 ? ` Wrote off ${writtenOff}u of the old product.` : "") +
       (site.rent ? ` Rent −$${site.rent}.` : "") +
-      (pt > 0 ? ` Paper trail +${pt} identity — the ${state.site} has your name near it.` : "");
+      (pt > 0 ? ` Paper trail +${pt} identity — the ${state.site} has your name near it.` : "") +
+      chNews;
     refresh(true);
     renderHeat();
     announceTier();
@@ -649,7 +799,7 @@
       (cooled ? `Laid low. Streets cooled: ${cooled}.` : "Laid low. The streets were already cold.") +
       (recovered ? ` Markets breathing again: ${recovered}.` : "") +
       (rent ? ` Rent −$${rent} — the ${state.site} bleeds even when idle.` : "") +
-      " The file doesn't shrink.";
+      " The file doesn't shrink." + channelNews();
     renderHeat();
     refresh(true);
   });
@@ -695,7 +845,7 @@
     if (SIM.dealTick(state.clock, state.heatState, state.market)) {
       const rent = chargeRent(); // M3: the day rolled, the rent burns
       res.read.push(`The day turns — Day ${state.clock.day}.` +
-        (rent ? ` Rent −$${rent}.` : "") + ` Streets cool a little; markets digest.`);
+        (rent ? ` Rent −$${rent}.` : "") + ` Streets cool a little; markets digest.` + channelNews());
     }
 
     state.sales.unshift({
