@@ -49,6 +49,9 @@ var CONTRABRAND = (() => {
     SLOT_LABELS: () => SLOT_LABELS,
     STARTING_CASH: () => STARTING_CASH,
     TIER_NAMES: () => TIER_NAMES,
+    TREND_CAP: () => TREND_CAP,
+    TREND_GRACE: () => TREND_GRACE,
+    TREND_RAMP: () => TREND_RAMP,
     TRUST_AMBUSH: () => TRUST_AMBUSH,
     TRUST_DIRTY: () => TRUST_DIRTY,
     TRUST_FULFILL: () => TRUST_FULFILL,
@@ -110,7 +113,8 @@ var CONTRABRAND = (() => {
     streetName: () => streetName,
     streetRead: () => streetRead,
     tickChannels: () => tickChannels,
-    tickMarket: () => tickMarket
+    tickMarket: () => tickMarket,
+    trendTick: () => trendTick
   });
 
   // src/sim/ingredients.ts
@@ -483,7 +487,7 @@ var CONTRABRAND = (() => {
       preferred[s] = [...SEGMENTS[s].preferred];
       flooded[s] = [];
     }
-    return { preferred, flooded };
+    return { preferred, flooded, daysSinceShift: 0 };
   }
   function noveltyFor(market, segName, effects) {
     let pressure = 0;
@@ -563,11 +567,24 @@ var CONTRABRAND = (() => {
       market.flooded[s] = market.flooded[s].map((e) => ({ effects: e.effects, weight: e.weight * 0.6 })).filter((e) => e.weight > 0.04);
     }
   }
-  function shiftTrend(market) {
+  function shiftTrend(market, rng = Math.random) {
     for (const s in market.preferred) {
-      market.preferred[s] = market.preferred[s].map((v) => clamp2(v + (Math.random() * 30 - 15), -100, 100));
+      market.preferred[s] = market.preferred[s].map((v) => clamp2(v + (rng() * 30 - 15), -100, 100));
     }
     for (const s in market.flooded) market.flooded[s] = [];
+    market.daysSinceShift = 0;
+  }
+  var TREND_GRACE = 8;
+  var TREND_RAMP = 0.03;
+  var TREND_CAP = 0.4;
+  function trendTick(market, rng = Math.random) {
+    market.daysSinceShift++;
+    const p = clamp2((market.daysSinceShift - TREND_GRACE) * TREND_RAMP, 0, TREND_CAP);
+    if (p > 0 && rng() < p) {
+      shiftTrend(market, rng);
+      return true;
+    }
+    return false;
   }
 
   // src/sim/naming.ts
@@ -1401,6 +1418,7 @@ var CONTRABRAND = (() => {
     tickMarket,
     noveltyFor,
     floodPressure,
+    trendTick,
     dealRisks,
     previewDeal,
     resolveDeal,
