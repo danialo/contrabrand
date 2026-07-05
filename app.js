@@ -327,12 +327,19 @@
         `<div class="dim">stock ${state.stock}/${o.units}u needed · trust ${st.trust}</div>`;
       const btn = document.createElement("button");
       const dirty = spec && !spec.pass;
-      btn.textContent = dirty ? "Deliver anyway (FAILS their spec)" : `Deliver ${o.units}u`;
+      // settling: this relationship accepts it, a stranger wouldn't — and it costs
+      const settling = spec && spec.pass && state.actual &&
+        !SIM.checkSpec(state.actual, o.entryReqs).pass;
+      btn.textContent = dirty ? "Deliver anyway (FAILS their spec)"
+        : settling ? `Deliver ${o.units}u (they'll settle — trust burns)`
+        : `Deliver ${o.units}u`;
       btn.disabled = !enough;
       btn.title = !state.actual ? "cook the product first"
         : !enough ? `need ${o.units}u on hand — you have ${state.stock}`
-        : dirty ? "they will assay it, refuse it, and remember being insulted" : "";
+        : dirty ? "they will assay it, refuse it, and remember being insulted"
+        : settling ? "only your name gets this accepted — they'll take it, and think less of you" : "";
       if (dirty) btn.style.borderColor = "#c05b5b";
+      else if (settling) btn.style.borderColor = "#b8863b";
       btn.addEventListener("click", () => deliverOrder(def.name));
       el.append(btn);
       return el;
