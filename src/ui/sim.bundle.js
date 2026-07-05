@@ -53,6 +53,7 @@ var CONTRABRAND = (() => {
     TRUST_DIRTY: () => TRUST_DIRTY,
     TRUST_FULFILL: () => TRUST_FULFILL,
     TRUST_MISS: () => TRUST_MISS,
+    TRUST_SETTLE: () => TRUST_SETTLE,
     acceptOrder: () => acceptOrder,
     applyDeal: () => applyDeal,
     applyPaperTrail: () => applyPaperTrail,
@@ -1215,6 +1216,7 @@ var CONTRABRAND = (() => {
   var TRUST_MISS = 25;
   var TRUST_DIRTY = 35;
   var TRUST_AMBUSH = 10;
+  var TRUST_SETTLE = 8;
   function newChannelBook() {
     const book = {};
     for (const name in CHANNELS) book[name] = { trust: 0, offer: null, active: null, nextOfferDay: 1 };
@@ -1245,10 +1247,10 @@ var CONTRABRAND = (() => {
     const size = def.sizeMin + (def.sizeMax - def.sizeMin) * t;
     const units = Math.max(5, Math.round(size * (0.85 + 0.3 * rng())));
     const deadlineDays = def.deadlineMin + Math.floor(rng() * (def.deadlineMax - def.deadlineMin + 1));
-    const resolve = (r) => ({
+    const resolveAt = (tt) => (r) => ({
       kind: r.kind,
       key: r.key,
-      value: r.atMaxTrust === void 0 ? r.value : Math.round(r.value + (r.atMaxTrust - r.value) * t)
+      value: r.atMaxTrust === void 0 ? r.value : Math.round(r.value + (r.atMaxTrust - r.value) * tt)
     });
     const extra = def.variantReqs[Math.floor(rng() * def.variantReqs.length)];
     return {
@@ -1258,7 +1260,8 @@ var CONTRABRAND = (() => {
       unitPrice: Math.round(def.payMult * BASE_VALUE * 100) / 100,
       deadlineDays,
       dueDay: null,
-      reqs: [...def.baseReqs.map(resolve), resolve(extra)]
+      reqs: [...def.baseReqs, extra].map(resolveAt(t)),
+      entryReqs: [...def.baseReqs, extra].map(resolveAt(0))
     };
   }
   function tickChannels(book, brands, day, rng = Math.random) {
@@ -1347,18 +1350,27 @@ var CONTRABRAND = (() => {
         ]
       };
     }
-    st.trust = clamp5(st.trust + TRUST_FULFILL, 0, 100);
+    const settled = !checkSpec(product, order.entryReqs).pass;
+    const settleRep = settled ? Math.round(def.dirtyRepDamage / 2) : 0;
+    st.trust = clamp5(st.trust + (settled ? -TRUST_SETTLE : TRUST_FULFILL), 0, 100);
     st.active = null;
+    if (settled && settleRep > 0) {
+      const b = brands[brandName];
+      if (b && !b.retired) b.rep[def.segment] = Math.max(0, (b.rep[def.segment] ?? 0) - settleRep);
+    }
     const watched = rng() < pWatched;
     return {
-      outcome: watched ? "Delivered \u2014 Watched" : "Delivered",
+      outcome: settled ? "Delivered \u2014 They Settled" : watched ? "Delivered \u2014 Watched" : "Delivered",
       pay,
       unitsLost: 0,
       unitsReturned: false,
-      trustDelta: TRUST_FULFILL,
-      repDamage: 0,
+      trustDelta: settled ? -TRUST_SETTLE : TRUST_FULFILL,
+      repDamage: settleRep,
       heatDelta: watched ? { street: 1 * def.risk.streetMult, evidence: 0, identity: 1 * def.risk.identityMult } : { street: 0, evidence: 0, identity: 0 },
-      read: watched ? [`${order.units}u delivered for $${pay.toLocaleString()}. Someone clocked the handoff \u2014 a face got attached to a rumor.`] : [
+      read: settled ? [
+        `${order.units}u delivered for $${pay.toLocaleString()}. They took it \u2014 a stranger wouldn't have.`,
+        `Word gets around that the product's slipping. Trust ${st.trust}, and the street heard too.`
+      ] : watched ? [`${order.units}u delivered for $${pay.toLocaleString()}. Someone clocked the handoff \u2014 a face got attached to a rumor.`] : [
         `${order.units}u delivered for $${pay.toLocaleString()}. Clean. This is what a relationship is for.`,
         `Trust ${st.trust} \u2014 the next order will be bigger.`
       ]

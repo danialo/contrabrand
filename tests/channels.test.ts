@@ -133,7 +133,8 @@ describe("M3.5 #7: one handoff, unit-scaled tail risk", () => {
       book["Street Crew"].active = {
         channel: "Street Crew", segment: "Grinders", units,
         unitPrice: def.payMult * 26, deadlineDays: 4, dueDay: 10,
-        reqs: def.baseReqs,
+        reqs: rollOrder(def, 100, () => 0.5).reqs,      // trusted bar — spec passes
+        entryReqs: rollOrder(def, 100, () => 0.5).entryReqs,
       };
       const p = computeProduct(CHEAP_VOLUME, false)!;
       return fulfillOrder(book, "Street Crew", p, brands, "Grit", { rng: () => 0.0 })!; // force ambush
@@ -238,6 +239,37 @@ describe("M3.5: trust relaxes the assay (design-lead call — credit, not inspec
     const trustedReqs = rollOrder(def, 100, () => 0.5).reqs;
     expect(checkSpec(cut, strangerReqs).pass).toBe(false);
     expect(checkSpec(cut, trustedReqs).pass).toBe(true);
+  });
+
+  it("settling is spent trust: they accept it, pay full — and trust and rep both bleed", () => {
+    // "A druggie that trusts the dealer is going to settle for less, but the
+    // reputation is damaged." Accepted ≠ approved. The slack window closes with use.
+    const def = CHANNELS["Street Crew"];
+    const brands = provenBrand("Grit", CHEAP_VOLUME, "Grinders", 12);
+    const book = newChannelBook();
+    book["Street Crew"].trust = 100;
+    const order = rollOrder(def, 100, () => 0.5);
+    book["Street Crew"].active = { ...order, dueDay: 10 };
+    const cut = computeProduct(recipe({ "Spark Base": 100, "Velvet Binder": 50, "Chalk Dust": 30 }, "Standard", 55, 40, 40), false)!;
+    const repBefore = brands["Grit"].rep["Grinders"];
+    const res = fulfillOrder(book, "Street Crew", cut, brands, "Grit", { rng: () => 0.99 })!;
+    expect(res.outcome).toBe("Delivered — They Settled");
+    expect(res.pay).toBeGreaterThan(0);                        // they took it —
+    expect(res.trustDelta).toBeLessThan(0);                    // — and thought less of you
+    expect(book["Street Crew"].trust).toBeLessThan(100);
+    expect(brands["Grit"].rep["Grinders"]).toBeLessThan(repBefore); // word gets around
+  });
+
+  it("clean-quality delivery to the same trusted channel still GROWS trust", () => {
+    const def = CHANNELS["Street Crew"];
+    const brands = provenBrand("Grit", CHEAP_VOLUME, "Grinders", 12);
+    const book = newChannelBook();
+    book["Street Crew"].trust = 100;
+    book["Street Crew"].active = { ...rollOrder(def, 100, () => 0.5), dueDay: 10 };
+    const honest = computeProduct(CHEAP_VOLUME, false)!; // passes even the stranger's bar
+    const res = fulfillOrder(book, "Street Crew", honest, brands, "Grit", { rng: () => 0.99 })!;
+    expect(res.outcome).toBe("Delivered");
+    expect(res.trustDelta).toBeGreaterThan(0);
   });
 });
 

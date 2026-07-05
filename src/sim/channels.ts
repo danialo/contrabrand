@@ -142,6 +142,10 @@ export const TRUST_FULFILL = 12;
 export const TRUST_MISS = 25;
 export const TRUST_DIRTY = 35;
 export const TRUST_AMBUSH = 10;
+/** Settling: a trusted channel ACCEPTS product a stranger would refuse — but the
+ *  relationship pays for it (design-lead: "settles for less, but the reputation is
+ *  damaged"). Trust is spendable margin, and spending it closes the slack window. */
+export const TRUST_SETTLE = 8;
 
 export interface Order {
   channel: string;
@@ -150,7 +154,11 @@ export interface Order {
   unitPrice: number;
   deadlineDays: number;   // window granted at acceptance
   dueDay: number | null;  // null until accepted
+  /** what THIS relationship will accept (trust-relaxed thresholds) */
   reqs: Requirement[];
+  /** what a STRANGER would demand (trust-0 thresholds) — passing reqs but failing
+   *  these = the channel is settling, and settling costs trust and reputation */
+  entryReqs: Requirement[];
 }
 
 export interface ChannelState {
@@ -207,16 +215,17 @@ export function rollOrder(def: ChannelDef, trust: number, rng: () => number = Ma
   const units = Math.max(5, Math.round(size * (0.85 + 0.3 * rng())));
   const deadlineDays = def.deadlineMin +
     Math.floor(rng() * (def.deadlineMax - def.deadlineMin + 1));
-  const resolve = (r: ChannelReq): Requirement => ({
+  const resolveAt = (tt: number) => (r: ChannelReq): Requirement => ({
     kind: r.kind, key: r.key,
-    value: r.atMaxTrust === undefined ? r.value : Math.round(r.value + (r.atMaxTrust - r.value) * t),
+    value: r.atMaxTrust === undefined ? r.value : Math.round(r.value + (r.atMaxTrust - r.value) * tt),
   });
   const extra = def.variantReqs[Math.floor(rng() * def.variantReqs.length)];
   return {
     channel: def.name, segment: def.segment, units,
     unitPrice: Math.round(def.payMult * BASE_VALUE * 100) / 100,
     deadlineDays, dueDay: null,
-    reqs: [...def.baseReqs.map(resolve), resolve(extra)],
+    reqs: [...def.baseReqs, extra].map(resolveAt(t)),
+    entryReqs: [...def.baseReqs, extra].map(resolveAt(0)),
   };
 }
 
@@ -257,7 +266,9 @@ export function acceptOrder(book: ChannelBook, channelName: string, day: number)
   return st.active;
 }
 
-export type FulfillOutcome = "Delivered" | "Delivered — Watched" | "Rejected at the Door" | "Handoff Ambushed";
+export type FulfillOutcome =
+  | "Delivered" | "Delivered — Watched" | "Delivered — They Settled"
+  | "Rejected at the Door" | "Handoff Ambushed";
 
 export interface FulfillResult {
   outcome: FulfillOutcome;
@@ -331,19 +342,32 @@ export function fulfillOrder(
     };
   }
 
-  st.trust = clamp(st.trust + TRUST_FULFILL, 0, 100);
+  // Settling: it passes what THIS relationship accepts, but a stranger would have
+  // refused it. They take it — once is credit, a habit is an insult. Trust and the
+  // segment's word-of-mouth both pay, so the slack window closes as you use it.
+  const settled = !checkSpec(product, order.entryReqs).pass;
+  const settleRep = settled ? Math.round(def.dirtyRepDamage / 2) : 0;
+  st.trust = clamp(st.trust + (settled ? -TRUST_SETTLE : TRUST_FULFILL), 0, 100);
   st.active = null;
+  if (settled && settleRep > 0) {
+    const b = brands[brandName];
+    if (b && !b.retired) b.rep[def.segment] = Math.max(0, (b.rep[def.segment] ?? 0) - settleRep);
+  }
   const watched = rng() < pWatched;
   return {
-    outcome: watched ? "Delivered — Watched" : "Delivered",
+    outcome: settled ? "Delivered — They Settled" : watched ? "Delivered — Watched" : "Delivered",
     pay, unitsLost: 0, unitsReturned: false,
-    trustDelta: TRUST_FULFILL, repDamage: 0,
+    trustDelta: settled ? -TRUST_SETTLE : TRUST_FULFILL,
+    repDamage: settleRep,
     heatDelta: watched
       ? { street: 1 * def.risk.streetMult, evidence: 0, identity: 1 * def.risk.identityMult }
       : { street: 0, evidence: 0, identity: 0 },
-    read: watched
-      ? [`${order.units}u delivered for $${pay.toLocaleString()}. Someone clocked the handoff — a face got attached to a rumor.`]
-      : [`${order.units}u delivered for $${pay.toLocaleString()}. Clean. This is what a relationship is for.`,
-         `Trust ${st.trust} — the next order will be bigger.`],
+    read: settled
+      ? [`${order.units}u delivered for $${pay.toLocaleString()}. They took it — a stranger wouldn't have.`,
+         `Word gets around that the product's slipping. Trust ${st.trust}, and the street heard too.`]
+      : watched
+        ? [`${order.units}u delivered for $${pay.toLocaleString()}. Someone clocked the handoff — a face got attached to a rumor.`]
+        : [`${order.units}u delivered for $${pay.toLocaleString()}. Clean. This is what a relationship is for.`,
+           `Trust ${st.trust} — the next order will be bigger.`],
   };
 }
