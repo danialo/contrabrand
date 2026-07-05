@@ -61,6 +61,23 @@ components carry *economic and effect traits*, never a recipe. This keeps the fa
 readable (*Borderlands* chems, not a lab manual) and is the whole ballgame for tone *and*
 content-safety.
 
+**The permanent legibility test (locked 2026-07-05, from the M3 playtest protocol):**
+player confusion is classified by the *kind of question* it produces, and every new
+system must pass it before shipping.
+
+- **Diagnosis questions = success.** The system is visible enough to reason about:
+  *"Why is this dangerous now?" · "Why did this price drop?" · "Why is the case file
+  linking this variant?" · "Why is rent hurting me so much?"* The player is
+  interrogating the machine.
+- **Permission questions = failure.** The machine failed to expose its verbs:
+  *"What am I supposed to do?" · "Can I fix this?" · "Is there a way to reduce heat?"
+  · "Does moving sites matter?"* The player cannot see the action space.
+
+Good design provokes diagnosis; bad design provokes permission. This is the M2.5b
+clarity contract (every number decomposes into its causes) restated from the player's
+side of the glass — the numbers must explain themselves, AND the verbs must advertise
+themselves.
+
 ## 2. The Three Layers
 
 The whole design is three stacked layers. Everything else hangs off these:
