@@ -17,9 +17,11 @@ import type { HeatDelta } from "./exposure";
 export type ReqKind = "quality-min" | "quality-max" | "effect-min";
 export interface Requirement { kind: ReqKind; key: QualityKey | number; value: number }
 
-/** Channel-side requirement: thresholds may TIGHTEN with trust (design-lead call —
- *  a crew that moves your weight regularly starts demanding product worth their
- *  name). `atMaxTrust` is the threshold at trust 100; orders lerp between. */
+/** Channel-side requirement: thresholds RELAX with trust (design-lead call — trust
+ *  extends credit, it doesn't add inspectors: a stranger gets assayed hard, a proven
+ *  name earns slack). `value` is the trust-0 entry bar; `atMaxTrust` is what a fully
+ *  trusted supplier can get away with — the redline floor trust approaches but never
+ *  crosses. True "slips through the assay once" leniency is banked with fog/short-con. */
 export interface ChannelReq extends Requirement { atMaxTrust?: number }
 
 const QLABEL: Record<string, string> = {
@@ -74,11 +76,12 @@ export const CHANNELS: Record<string, ChannelDef> = {
     payMult: 0.85, unlockRep: 15, unlockFame: 0, needsFamily: false,
     sizeMin: 80, sizeMax: 220, deadlineMin: 3, deadlineMax: 5, offerEveryDays: 4,
     // Redline 1: junk welcome, garbage isn't — a channel, not a disposal chute.
-    // Standards scale with the relationship: the crew that moves your weight starts
-    // demanding product worth their name (pot floor rises, tox roof drops).
+    // Trust relaxes the assay: a stranger's product gets checked hard (pot ≥ 50,
+    // tox ≤ 55); a proven name earns slack down to the redline floor (35/75) —
+    // never past it. Trust is margin: cheaper product passes the same contract.
     baseReqs: [
-      { kind: "quality-min", key: "pot", value: 35, atMaxTrust: 50 },
-      { kind: "quality-max", key: "tox", value: 75, atMaxTrust: 55 },
+      { kind: "quality-min", key: "pot", value: 50, atMaxTrust: 35 },
+      { kind: "quality-max", key: "tox", value: 55, atMaxTrust: 75 },
     ],
     variantReqs: [
       { kind: "quality-min", key: "stab", value: 25 },
@@ -196,8 +199,8 @@ export function channelUnlocked(def: ChannelDef, brands: BrandBook): UnlockStatu
 }
 
 /** Watch item: recurring channel identity, never identical contracts — quantity,
- *  deadline, and one extra requirement vary per roll; thresholds tighten with trust
- *  (bigger orders come with higher standards). rng injectable. */
+ *  deadline, and one extra requirement vary per roll; thresholds relax with trust
+ *  (a relationship is earned slack, bounded by the redline floors). rng injectable. */
 export function rollOrder(def: ChannelDef, trust: number, rng: () => number = Math.random): Order {
   const t = clamp(trust / 100, 0, 1);
   const size = def.sizeMin + (def.sizeMax - def.sizeMin) * t;

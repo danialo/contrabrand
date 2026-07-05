@@ -212,8 +212,8 @@ describe("M3.5 #11: the anti-monoculture gate (this slice's S6)", () => {
   });
 });
 
-describe("M3.5: standards scale with trust (design-lead call)", () => {
-  it("Street Crew's pot floor rises and tox roof drops as the relationship deepens", () => {
+describe("M3.5: trust relaxes the assay (design-lead call — credit, not inspectors)", () => {
+  it("a stranger gets checked hard; a trusted name earns slack down to the redline floor", () => {
     const def = CHANNELS["Street Crew"];
     const at = (trust: number) => {
       const reqs = rollOrder(def, trust, () => 0.5).reqs;
@@ -221,20 +221,23 @@ describe("M3.5: standards scale with trust (design-lead call)", () => {
       const tox = reqs.find(r => r.key === "tox" && r.kind === "quality-max")!;
       return { pot: pot.value, tox: tox.value };
     };
-    const green = at(0), vet = at(100);
-    expect(green.pot).toBe(35);
-    expect(green.tox).toBe(75);
-    expect(vet.pot).toBe(50);
-    expect(vet.tox).toBe(55);
+    const stranger = at(0), trusted = at(100);
+    expect(stranger.pot).toBe(50);
+    expect(stranger.tox).toBe(55);
+    expect(trusted.pot).toBe(35);  // the anti-garbage redline —
+    expect(trusted.tox).toBe(75);  // trust approaches it, never crosses it
     const mid = at(50);
-    expect(mid.pot).toBeGreaterThan(green.pot);
-    expect(mid.pot).toBeLessThan(vet.pot);
+    expect(mid.pot).toBeLessThan(stranger.pot);
+    expect(mid.pot).toBeGreaterThan(trusted.pot);
   });
 
-  it("unlock still judges by ENTRY standards — trust 0 thresholds", () => {
-    // channelUnlocked checks baseReqs raw values: the door uses the green-customer bar.
-    const cheap = computeProduct(CHEAP_VOLUME, false)!;
-    expect(checkSpec(cheap, CHANNELS["Street Crew"].baseReqs).pass).toBe(true);
+  it("trust is margin: a heavily-cut batch fails the stranger's assay but passes the trusted one", () => {
+    const def = CHANNELS["Street Crew"];
+    const cut = computeProduct(recipe({ "Spark Base": 100, "Velvet Binder": 50, "Chalk Dust": 30 }, "Standard", 55, 40, 40), false)!;
+    const strangerReqs = rollOrder(def, 0, () => 0.5).reqs;
+    const trustedReqs = rollOrder(def, 100, () => 0.5).reqs;
+    expect(checkSpec(cut, strangerReqs).pass).toBe(false);
+    expect(checkSpec(cut, trustedReqs).pass).toBe(true);
   });
 });
 

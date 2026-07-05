@@ -1131,11 +1131,12 @@ var CONTRABRAND = (() => {
       deadlineMax: 5,
       offerEveryDays: 4,
       // Redline 1: junk welcome, garbage isn't — a channel, not a disposal chute.
-      // Standards scale with the relationship: the crew that moves your weight starts
-      // demanding product worth their name (pot floor rises, tox roof drops).
+      // Trust relaxes the assay: a stranger's product gets checked hard (pot ≥ 50,
+      // tox ≤ 55); a proven name earns slack down to the redline floor (35/75) —
+      // never past it. Trust is margin: cheaper product passes the same contract.
       baseReqs: [
-        { kind: "quality-min", key: "pot", value: 35, atMaxTrust: 50 },
-        { kind: "quality-max", key: "tox", value: 75, atMaxTrust: 55 }
+        { kind: "quality-min", key: "pot", value: 50, atMaxTrust: 35 },
+        { kind: "quality-max", key: "tox", value: 55, atMaxTrust: 75 }
       ],
       variantReqs: [
         { kind: "quality-min", key: "stab", value: 25 },
