@@ -27,7 +27,7 @@ const HALO = recipe({ "Velvet Binder": 50, "Glass Bloom": 50 }, "Attended", 40, 
 const SCRAPPY = recipe({ "Spark Base": 70, "Chalk Dust": 30 }, "Rushed", 60, 30, 30);
 const PURE_CHALK = recipe({ "Chalk Dust": 100 });
 
-const SQUAT = SITES["The Squat"];
+const SQUAT = SITES["Mom's Basement"];
 const WORKSHOP = SITES["Rented Workshop"];
 const SUITE = SITES["Clean Suite"];
 const FULL_RIG = { heat: 2, glass: 2 };
@@ -68,7 +68,7 @@ describe("M3 #1: the upgrade decision is a heat decision", () => {
 });
 
 describe("M3 #2: rent makes time real", () => {
-  it("an idle week at the Clean Suite bleeds $770; the Squat bleeds nothing", () => {
+  it("an idle week at the Clean Suite bleeds $770; Mom's Basement bleeds nothing", () => {
     expect(7 * siteDailyCost(SUITE)).toBe(770);
     expect(7 * siteDailyCost(SQUAT)).toBe(0);
   });
@@ -148,7 +148,7 @@ describe("M3 #4: the scrappy squat career is viable end-to-end", () => {
 });
 
 describe("M3 #5: physical constraints actually constrain", () => {
-  it("the site clamps cleanliness: dialing 100 at the Squat IS dialing 55", () => {
+  it("the site clamps cleanliness: dialing 100 at Mom's Basement IS dialing 55", () => {
     const dialed = computeProduct(recipe({ "Velvet Binder": 50, "Glass Bloom": 50 }, "Attended", 40, 100), false, { site: SQUAT })!;
     const honest = computeProduct(recipe({ "Velvet Binder": 50, "Glass Bloom": 50 }, "Attended", 40, 55), false)!;
     expect(dialed.quality).toEqual(honest.quality);

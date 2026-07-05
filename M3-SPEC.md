@@ -6,7 +6,7 @@ number here is a starting point for play-tuning; every BEHAVIOR is a pinned test
 
 ## Sites (3, named tradeoffs — never levels)
 
-| | **The Squat** | **Rented Workshop** | **Clean Suite** |
+| | **Mom's Basement** | **Rented Workshop** | **Clean Suite** |
 |---|---|---|---|
 | Buy-in | $0 | $250 | $1,800 |
 | Rent / day | $0 | $35 | $110 |
@@ -77,14 +77,14 @@ raidLosses(site, gear, stock, unitValue, cash) = {
 }
 ```
 
-Everything on site is taken — no per-site seizure percentages. The Squat "loses almost
+Everything on site is taken — no per-site seizure percentages. Mom's Basement "loses almost
 nothing" **emergently**, because a squat holds 60 cheap units and $0 of gear, not
 because the raid is gentler there. You keep the site itself (the rent keeps burning
 through the raid — insult to injury, and correct).
 
 **Anti-death rule (redline):** a raid is a setback, never a hard stop. Tier-0 gear in
 both slots is free ("Scavenged Hotplate", "Scrounged Jars") — after a raid the loadout
-reverts to it automatically; you can always scrounge jars. Downgrading to the Squat is
+reverts to it automatically; you can always scrounge jars. Downgrading to Mom's Basement is
 always available. Pinned invariant: after a full raid wipe, a minimal squat cook is
 still affordable and the career can climb back.
 
@@ -101,7 +101,7 @@ still affordable and the career can climb back.
 
 - Action bar: current site + rent/day + day counter (one line, existing bar).
 - Cook card: gear picker as two dropdowns beside the mode picker; cleanliness slider
-  shows its site clamp ("capped 55 — The Squat"); batch/stock caps on the cook button.
+  shows its site clamp ("capped 55 — Mom's Basement"); batch/stock caps on the cook button.
 - Case-file panel (existing): paper-trail identity shows as its own attributed line.
 - Raid card (existing sale-result slot): itemized losses — stock, gear by name, fine.
 
@@ -109,13 +109,13 @@ still affordable and the career can climb back.
 
 1. **Raid downside strictly increases with lab quality:** losses(Squat, no gear) <
    losses(Workshop, mid gear) < losses(Suite, full rig) for the same stock ratio.
-2. **Rent makes time real:** 7 Lay Low days at the Suite cost $770; at the Squat, $0.
+2. **Rent makes time real:** 7 Lay Low days at the Suite cost $770; at Mom's Basement, $0.
 3. **Moderate-play contract unchanged:** the existing 40-week loop, run at the
    Workshop with mid gear, still never leaves tier ≤ 1.
 4. **Squat career viable end-to-end:** from $250 cash (post-raid floor), 10 days of
    squat play with free gear ends cash-positive — the recovery path is real.
 5. **Shadow invariants:** gear trace adds are strictly positive above tier 1; sigma
-   multipliers strictly decrease across tiers; cleanliness 100 at the Squat produces
+   multipliers strictly decrease across tiers; cleanliness 100 at Mom's Basement produces
    exactly the purity of cleanliness 55; paper trail accrues only on cook, never idle.
 
 6. **Negative criterion (redline — the S6 guard):** M3 must not change the primary

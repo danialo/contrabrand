@@ -26,9 +26,9 @@ export interface Site {
 }
 
 export const SITES: Record<string, Site> = {
-  "The Squat": {
+  "Mom's Basement": {
     buyIn: 0, rent: 0, batchCap: 45, stockCap: 60, cleanCap: 55, paperTrail: 0,
-    blurb: "nobody's name on anything — including the lease you don't have",
+    blurb: "rent-free and invisible — everything's in Mom's name, and she doesn't ask about the smell",
   },
   "Rented Workshop": {
     buyIn: 250, rent: 35, batchCap: 90, stockCap: 150, cleanCap: 85, paperTrail: 0.05,
@@ -40,7 +40,7 @@ export const SITES: Record<string, Site> = {
   },
 };
 
-export const DEFAULT_SITE = "The Squat";
+export const DEFAULT_SITE = "Mom's Basement";
 
 export const siteDailyCost = (site: Site): number => site.rent;
 
@@ -55,8 +55,8 @@ export function overCapacity(site: Site, stock: number, batchUnits: number): num
 }
 
 /**
- * What a raid takes: everything on site. No per-site percentages — the Squat loses
- * little because a squat HOLDS little, not because the raid is gentler there. The
+ * What a raid takes: everything on site. No per-site percentages — Mom's Basement loses
+ * little because the basement HOLDS little, not because the raid is gentler there. The
  * loss is player-authored: it equals what you chose to concentrate in one place.
  */
 export interface RaidLosses {

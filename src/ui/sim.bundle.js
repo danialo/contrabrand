@@ -1041,14 +1041,14 @@ var CONTRABRAND = (() => {
 
   // src/sim/sites.ts
   var SITES = {
-    "The Squat": {
+    "Mom's Basement": {
       buyIn: 0,
       rent: 0,
       batchCap: 45,
       stockCap: 60,
       cleanCap: 55,
       paperTrail: 0,
-      blurb: "nobody's name on anything \u2014 including the lease you don't have"
+      blurb: "rent-free and invisible \u2014 everything's in Mom's name, and she doesn't ask about the smell"
     },
     "Rented Workshop": {
       buyIn: 250,
@@ -1069,7 +1069,7 @@ var CONTRABRAND = (() => {
       blurb: "deliveries, power bills, a lease \u2014 a fat, seizable fact with your name near it"
     }
   };
-  var DEFAULT_SITE = "The Squat";
+  var DEFAULT_SITE = "Mom's Basement";
   var siteDailyCost = (site) => site.rent;
   function overCapacity(site, stock, batchUnits) {
     return Math.max(0, stock + batchUnits - site.stockCap);

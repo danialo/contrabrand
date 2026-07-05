@@ -1,7 +1,7 @@
 // M3 career arc — NON-destructive playtest harness (M3-SPEC.md playtest questions).
 // A sensible moderate player runs the same boutique product through all three sites.
 // The questions this must answer with numbers:
-//   1. When do I leave the Squat?      (net/day delta vs move-in cost — break-even)
+//   1. When do I leave Mom's Basement?      (net/day delta vs move-in cost — break-even)
 //   2. When do I leave the Workshop?   (does the Suite pay for a demand-limited brand?)
 //   3. Do I ever choose to go back down? (raid downside in days-of-profit; heat drag)
 // Success reads like: "I want the Workshop, but I do not want to waste days in it."
@@ -122,9 +122,9 @@ function report(label: string, siteName: string, gear: GearLoadout, res: PhaseRe
 
 log("CONTRABRAND M3 career arc — one boutique brand, three addresses. Clean dice; the economy is under test.");
 
-// ---- Phase A: the Squat, free gear
-const aRes = runPhase("The Squat", newFreeLoadout(), 15);
-const aPerDay = report("PHASE A: The Squat, scavenged kit", "The Squat", newFreeLoadout(), aRes);
+// ---- Phase A: Mom's Basement, free gear
+const aRes = runPhase("Mom's Basement", newFreeLoadout(), 15);
+const aPerDay = report("PHASE A: Mom's Basement, scavenged kit", "Mom's Basement", newFreeLoadout(), aRes);
 
 // ---- Phase B: move to the Workshop, mid gear
 const MID: GearLoadout = { heat: 1, glass: 1 };
@@ -157,15 +157,15 @@ log(`\n== TOO HOT? expected drag per deal at tier 3 (injected heat) ==`);
 const hotHeat = newHeat();
 hotHeat.evidence = 55; hotHeat.identity = 50; hotHeat.street["Connoisseurs"] = 40; // tier 3
 const pSuite = computeProduct(HALO, false, { site: SITES["Clean Suite"], gear: FULL })!;
-const pSquat = computeProduct(HALO, false, { site: SITES["The Squat"], gear: newFreeLoadout() })!;
+const pSquat = computeProduct(HALO, false, { site: SITES["Mom's Basement"], gear: newFreeLoadout() })!;
 for (const [label, p, site] of [
   ["Suite/full rig", pSuite, SITES["Clean Suite"]],
-  ["Squat/scavenged", pSquat, SITES["The Squat"]],
+  ["Squat/scavenged", pSquat, SITES["Mom's Basement"]],
 ] as const) {
   const risks = dealRisks(p, DEAL, 10, 12, heatExposure(hotHeat, "Connoisseurs"));
   log(`  ${label}: trace ${p.trace.toFixed(0)} → exposure ${risks.exposure.toFixed(0)}, ` +
     `p(identify) ${(risks.pIdentify * 100).toFixed(0)}%, p(evidence) ${(risks.pEvidence * 100).toFixed(0)}% ` +
-    `· raid downside if it lands: $${raidLosses(site === SITES["The Squat"] ? newFreeLoadout() : FULL, 60, p.unitCost, cash).total}`);
+    `· raid downside if it lands: $${raidLosses(site === SITES["Mom's Basement"] ? newFreeLoadout() : FULL, 60, p.unitCost, cash).total}`);
 }
 log(`\nDays elapsed: ${clock.day}. Final cash $${cash}. Tier ${caseTier(heat)}.`);
 
