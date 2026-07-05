@@ -247,7 +247,10 @@
         const pv = SIM.previewDeal(product,
           { price: r.price, estUnits: r.estUnits, stock: state.stock },
           state.deal, { loyalty: DATA.segments[segName].loyalty });
-        dealLine = `<div class="dim">this deal (${state.deal.size}): ~${pv.brought}u @ $${pv.unitPrice.toFixed(2)}/u` +
+        // += not = (L9): this line used to OVERWRITE the price breakdown and market
+        // memory whenever stock was in hand — hiding the brand factor exactly when
+        // the player was actually selling.
+        dealLine += `<div class="dim">this deal (${state.deal.size}): ~${pv.brought}u @ $${pv.unitPrice.toFixed(2)}/u` +
           (pv.stockLimited ? ` <span class="warn">(deal capacity ${pv.demandUnits}u — you have ${pv.brought}u)</span>` : "") + `</div>`;
       }
       const localHeat = state.heatState.street[segName] ?? 0;
@@ -255,14 +258,23 @@
       if (heatMod >= 1) {
         dealLine += `<div class="warn">street heat ${localHeat.toFixed(0)} → +${heatMod.toFixed(0)} exposure here</div>`;
       }
-      // L6: never show a scaled rep without saying so — "rep 0" when raw was 12 reads as a bug
+      // L6: never show a scaled rep without saying so — "rep 0" when raw was 12 reads as a bug.
+      // L9: never hide rep at 0 either — a factor worth up to +50% price / +30% demand
+      // must be on screen BEFORE it exists, or the player can't know it's buildable.
+      const loyalty = DATA.segments[segName].loyalty;
       if (rawRep > 0) {
         const slang = SIM.streetName(state.brands, curBrand, segName);
         const scaled = repMult < 1
           ? ` <span class="dim">(raw ${rawRep.toFixed(0)} × ${repMult} ${repMult === 0 ? "— too far off-recipe" : "variant"})</span>`
           : "";
         dealLine += `<div class="archline">brand rep ${rep.toFixed(0)}${scaled}` +
+          ` → price ×${(1 + loyalty * (rep / 100) * 0.5).toFixed(2)} · demand ×${(1 + loyalty * (rep / 100) * 0.3).toFixed(2)}` +
           (slang ? ` · they call it “${slang}”` : "") + `</div>`;
+      } else if (curBrand) {
+        dealLine += `<div class="archline" style="opacity:.65">brand rep 0 — “${curBrand}” means nothing here yet` +
+          (loyalty >= 0.5
+            ? ` <span class="dim">(loyal crowd: rep pays up to +${Math.round(loyalty * 50)}% price, +${Math.round(loyalty * 30)}% demand)</span>`
+            : ` <span class="dim">(disloyal crowd: rep barely pays here)</span>`) + `</div>`;
       }
       div.innerHTML = `<h3>${segName}</h3><div class="fits">${fits}</div><div>${money}</div>` + dealLine +
         r.warnings.map(w => `<div class="warn">⚠ ${w}</div>`).join("");
