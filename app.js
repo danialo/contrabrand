@@ -95,10 +95,11 @@
   for (const cn in DATA.channels) CHANNEL_BY_SEG[DATA.channels[cn].segment] = DATA.channels[cn];
 
   function channelNews() {
-    const news = SIM.tickChannels(state.channels, state.brands, state.clock.day);
+    const news = SIM.tickChannels(state.channels, state.brands, state.clock.day)
+      .map(n => `<b style="color:#e8c66a">${n}</b>`); // D3: channel news is an EVENT — paint it
     // the trend hazard rolls on the same world clock — tastes drift on their own schedule
     if (SIM.trendTick(state.market)) {
-      news.push("🌀 The street's tastes shifted — old gluts forgotten, old fits gone stale. Re-read your markets.");
+      news.push(`<b style="color:#8fd3e8">🌀 The street's tastes shifted — old gluts forgotten, old fits gone stale. Re-read your markets.</b>`);
     }
     return news.length ? " " + news.join(" ") : "";
   }
@@ -169,7 +170,7 @@
     // moving day: the lab packs into boxes — a full day passes, and the new rent starts
     SIM.dayTick(state.clock, state.heatState, state.market);
     chargeRent();
-    $("flavor").textContent = `Moving day — Day ${state.clock.day}. ${s.blurb}.` + channelNews();
+    $("flavor").innerHTML = `Moving day — Day ${state.clock.day}. ${s.blurb}.` + channelNews();
     renderLab(); renderHeat(); refresh(true);
   }
 
@@ -800,7 +801,7 @@
     const pt = SIM.applyPaperTrail(state.heatState, site.paperTrail);
     state.paperTrail += pt;
     $("logBatch").disabled = false;
-    $("flavor").textContent = `Cooked ${actual.batchUnits}u for $${cookCost.toLocaleString()}.` +
+    $("flavor").innerHTML = `Cooked ${actual.batchUnits}u for $${cookCost.toLocaleString()}.` +
       (writtenOff > 0 ? ` Wrote off ${writtenOff}u of the old product.` : "") +
       (site.rent ? ` Rent −$${site.rent}.` : "") +
       (pt > 0 ? ` Paper trail +${pt} identity — the ${state.site} has your name near it.` : "") +
@@ -826,7 +827,7 @@
     const recovered = Object.entries(pressureBefore)
       .filter(([, v]) => v > 0.15)
       .map(([s]) => s).join(", ");
-    $("flavor").textContent =
+    $("flavor").innerHTML =
       (cooled ? `Laid low. Streets cooled: ${cooled}.` : "Laid low. The streets were already cold.") +
       (recovered ? ` Markets breathing again: ${recovered}.` : "") +
       (rent ? ` Rent −$${rent} — the ${state.site} bleeds even when idle.` : "") +
