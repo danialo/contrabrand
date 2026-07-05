@@ -335,6 +335,19 @@ describe("The Neon hole is closed (sixth segment: Psychonauts, 2026-07-05)", () 
       .toBeGreaterThan(evalSegment(cheap, "Psychonauts", m).revenue);
   });
 
+  it("the monopsony pays premium: an ideal psychedelic earns a premium-class deal", () => {
+    // Playtest regression ("batch of 45, sell 5"): Psychonauts are the ONLY buyer of
+    // the psychedelic axis — if serving them well doesn't pay like premium, the
+    // whole Neon direction is a trap. Reference: Halo into Connoisseurs.
+    const softTrip = product(recipe({ "Neon Spores": 60, "Velvet Binder": 40 }, "Attended", 40, 85, 0));
+    const halo = product(HALO);
+    const m = newMarket();
+    const trip = evalSegment(softTrip, "Psychonauts", m);
+    const ref = evalSegment(halo, "Connoisseurs", m);
+    expect(trip.revenue).toBeGreaterThanOrEqual(ref.revenue * 0.8);
+    expect(trip.estUnits).toBeGreaterThanOrEqual(10); // a batch CLEARS, not strands
+  });
+
   it("they punish addictive product — the only crowd that does", () => {
     // addict weight is negative: same product, more addictive = worse quality fit here
     const clean = product(FIZZLE);
