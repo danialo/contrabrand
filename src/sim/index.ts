@@ -1,4 +1,4 @@
-// PURITY simulation core — engine-agnostic (DESIGN.md §8). This module is the game
+// CONTRABRAND simulation core — engine-agnostic (DESIGN.md §8). This module is the game
 // model; any UI (vanilla sandbox today, React/Godot later) consumes it unchanged.
 
 export * from "./ingredients";
@@ -32,7 +32,7 @@ import { DEALS_PER_DAY, dayTick, dealTick, newClock } from "./clock";
 
 // --- Compatibility shims for the vanilla sandbox UI (src/ui/app.js).
 // The UI predates the TS extraction and consumes DATA/SIM/NAMES globals;
-// the esbuild bundle exposes these under the PURITY global.
+// the esbuild bundle exposes these under the CONTRABRAND global.
 export const DATA = {
   ingredients: INGREDIENTS, segments: SEGMENTS, archetypes: ARCHETYPES,
   locations: LOCATIONS, buyers: BUYERS, dealSizes: DEAL_SIZES,

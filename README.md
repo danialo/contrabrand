@@ -1,4 +1,4 @@
-# PURITY
+# CONTRABRAND
 
 A production-first drug-manufacturing simulation. **Fully fictional chemistry** — invented
 ingredients with gameplay traits, never synthesis logic. See [DESIGN.md](DESIGN.md).

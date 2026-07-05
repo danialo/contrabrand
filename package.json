@@ -1,5 +1,5 @@
 {
-  "name": "purity",
+  "name": "contrabrand",
   "version": "0.1.0",
   "private": true,
   "description": "Production-first drug-manufacturing sim — see DESIGN.md",
@@ -8,7 +8,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "build:sim": "esbuild src/sim/index.ts --bundle --format=iife --global-name=PURITY --outfile=src/ui/sim.bundle.js"
+    "build:sim": "esbuild src/sim/index.ts --bundle --format=iife --global-name=CONTRABRAND --outfile=src/ui/sim.bundle.js"
   },
   "devDependencies": {
     "esbuild": "^0.28.1",

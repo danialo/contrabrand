@@ -1,4 +1,4 @@
-# PURITY — Design Doc (v0.9)
+# CONTRABRAND — Design Doc (v0.9)
 
 > **STATUS (pickup point): vertical slice + M2.5a done · next build is M2.5b.**
 > Thesis chain implemented under 94 invariants: *invent → identity → market fit → brand

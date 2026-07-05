@@ -1,4 +1,4 @@
-// PURITY Milestone-0 sandbox — UI wiring. All game logic lives in sim.js.
+// CONTRABRAND Milestone-0 sandbox — UI wiring. All game logic lives in sim.js.
 
 (() => {
   const $ = id => document.getElementById(id);
