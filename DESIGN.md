@@ -8,9 +8,9 @@
 > attribution, market memory) and resolved **S5**: tier-4 threshold 80→70 — the raid is
 > reachable when hunted (harness reaches it day 22); the §4.7.5 warrant clock stays
 > banked until a playtest reads the raid as random. See `PLAYTEST-M2.md` for before/after.
-> **Resume with M3** under its framing rule (§7): physical constraints on the existing
-> engine — equipment→variance, cleanliness→purity, staff→attention, site→exposure —
-> never a parallel management game.
+> **Resume with M3** — brief agreed in `M3-BRIEF.md`: physical constraints on the
+> existing engine, first slice Equipment + Space ("a better lab is a bigger target"),
+> never a parallel management game. Staff/storage/suppliers/fog are banked there.
 > Re-run `npx tsx scripts/halo-arc.ts` after any sim change; `npm test` guards the rest.
 
 *Working title. A production-first drug-manufacturing simulation.*
