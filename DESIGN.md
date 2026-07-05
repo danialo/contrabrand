@@ -1,7 +1,14 @@
 # CONTRABRAND — Design Doc (v0.9)
 
-> **STATUS: vertical slice + M2.5a + M2.5b done · next build is M3 (physical constraints).**
-> Thesis chain implemented under 111 invariants: *invent → identity → market fit → brand
+> **STATUS: vertical slice + M2.5a + M2.5b + M3 slice (Equipment + Space) built · next: M3 playtest.**
+> The M3 slice (`M3-BRIEF.md` + `M3-SPEC.md`, both sign-off'd) physicalizes the thesis —
+> capability creates value; capability creates footprint: 3 sites (rent burns on every
+> rolled day; caps on batch/stock/cleanliness; paper-trail identity per cook), 2×3 gear
+> tiers (variance/yield up, forensic trace up), raids take everything on site (loss is
+> player-authored), anti-death baseline (tier-0 gear free). 126 invariants green,
+> including the negative criterion: upgrade never replaces formulate (full rig cannot
+> sell pure chalk — the S6 guard).
+> Thesis chain implemented under 126 invariants: *invent → identity → market fit → brand
 > memory → exposure → investigation → drift → adaptation.* M2.5a killed the playtest
 > exploits (deals cost time, rep is volume-fair, glutted markets refuse); M2.5b made the
 > sim explain itself (case-file panel, price/exposure factor breakdowns, identity

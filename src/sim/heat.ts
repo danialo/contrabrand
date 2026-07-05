@@ -117,6 +117,20 @@ export function applyDeal(
 }
 
 /**
+ * M3 — the site's paper trail: attribution surface, not suspicion. A lease, power
+ * bills, deliveries don't prove product exists; they attach known product evidence
+ * to a person once evidence exists — so this feeds IDENTITY, the √(e·i) partner.
+ * Called only when a batch is actually cooked (earned, never ambient — this is NOT
+ * part of cookTick, which fires on every rolled day including idle ones).
+ * Returns the identity actually added, for the cook log's attribution line.
+ */
+export function applyPaperTrail(heat: HeatState, amount: number): number {
+  const before = heat.identity;
+  heat.identity = clamp(heat.identity + amount, 0, 100);
+  return heat.identity - before;
+}
+
+/**
  * The cook clock (§4.7.4): time advances when you run a batch (or Lay Low).
  * Street heat decays (slower once the pattern is noticed); evidence never ticks down.
  */

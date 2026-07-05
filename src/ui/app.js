@@ -19,6 +19,13 @@
     sales: [],
     stock: 0,   // units remaining in the current rolled batch
     cash: 1500, // the bankroll — cooking SPENDS, selling earns; a seized batch is sunk cost
+    // M3 — the physical operation. Site + gear shape every cook; a raid takes what's
+    // on site. Tier-0 gear is free (anti-death): you can always scrounge jars.
+    site: SIM.DEFAULT_SITE,
+    gear: SIM.newFreeLoadout(),
+    gearOwned: { heat: [true, false, false], glass: [true, false, false] },
+    paperTrail: 0, // cumulative identity from the lab's paper — attributed in the case file
+    cookedSig: null, // signature of the batch in stock — same-sig cooks stack, others write off
   };
   for (const ing in DATA.ingredients) state.amounts[ing] = 0;
   state.amounts["Spark Base"] = 40; // something on screen at load
@@ -59,6 +66,104 @@
     slider("Cut Ratio %", state.cutRatio, 0, 60, v => (state.cutRatio = v)),
   );
 
+  // ---------- M3: the lab (site + gear — choices on existing screens, no new panel)
+  const cookCtx = () => ({ site: DATA.sites[state.site], gear: state.gear });
+
+  /** Rent burns on EVERY rolled day — cook, deals, lay-low. Idle time bleeds. */
+  function chargeRent() {
+    const rent = DATA.sites[state.site].rent;
+    if (rent > 0) state.cash -= rent;
+    return rent;
+  }
+
+  const labBox = $("lab");
+  function renderLab() {
+    labBox.innerHTML = "";
+    const siteRow = document.createElement("div");
+    siteRow.className = "row";
+    const siteLabel = document.createElement("label");
+    siteLabel.textContent = "site";
+    const siteSel = document.createElement("select");
+    for (const name in DATA.sites) {
+      const s = DATA.sites[name];
+      const opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = name === state.site
+        ? name
+        : `${name} — move-in $${s.buyIn}, rent $${s.rent}/day`;
+      siteSel.append(opt);
+    }
+    siteSel.value = state.site;
+    siteSel.addEventListener("change", () => moveSite(siteSel.value));
+    siteRow.append(siteLabel, siteSel);
+    labBox.append(siteRow);
+
+    const site = DATA.sites[state.site];
+    const info = document.createElement("div");
+    info.className = "dim";
+    info.innerHTML = `${site.blurb}<br>` +
+      `batch cap ${site.batchCap}u · stock cap ${site.stockCap}u · cleanliness cap ${site.cleanCap}` +
+      (site.rent ? ` · rent $${site.rent}/day` : "") +
+      (site.paperTrail ? ` · <span class="warn">paper trail +${site.paperTrail}/cook identity</span>` : "");
+    labBox.append(info);
+
+    for (const slot of SIM.GEAR_SLOTS) {
+      const row = document.createElement("div");
+      row.className = "row";
+      const l = document.createElement("label");
+      l.textContent = SIM.SLOT_LABELS[slot];
+      const sel = document.createElement("select");
+      DATA.equipment[slot].forEach((tier, i) => {
+        const opt = document.createElement("option");
+        opt.value = i;
+        opt.textContent = state.gearOwned[slot][i] ? tier.name : `${tier.name} — $${tier.cost}`;
+        sel.append(opt);
+      });
+      sel.value = state.gear[slot];
+      sel.addEventListener("change", () => buyOrEquip(slot, +sel.value, sel));
+      row.append(l, sel);
+      labBox.append(row);
+    }
+  }
+
+  function moveSite(name) {
+    if (name === state.site) return;
+    const s = DATA.sites[name];
+    if (state.cash < s.buyIn) {
+      $("flavor").textContent = `Can't afford the move-in — $${s.buyIn.toLocaleString()} needed, $${state.cash.toLocaleString()} on hand.`;
+      renderLab(); return;
+    }
+    if (state.stock > s.stockCap) {
+      $("flavor").textContent = `Your ${state.stock}u won't fit — ${name} holds ${s.stockCap}u. Sell down first.`;
+      renderLab(); return;
+    }
+    state.cash -= s.buyIn;
+    state.site = name;
+    // moving day: the lab packs into boxes — a full day passes, and the new rent starts
+    SIM.dayTick(state.clock, state.heatState, state.market);
+    chargeRent();
+    $("flavor").textContent = `Moving day — Day ${state.clock.day}. ${s.blurb}.`;
+    renderLab(); renderHeat(); refresh(true);
+  }
+
+  function buyOrEquip(slot, idx, sel) {
+    const tier = DATA.equipment[slot][idx];
+    if (!state.gearOwned[slot][idx]) {
+      if (state.cash < tier.cost) {
+        $("flavor").textContent = `Can't afford the ${tier.name} — $${tier.cost.toLocaleString()}.`;
+        sel.value = state.gear[slot];
+        return;
+      }
+      state.cash -= tier.cost;
+      state.gearOwned[slot][idx] = true;
+      $("flavor").textContent = `Bought the ${tier.name}. ${tier.blurb}.`;
+    } else {
+      $("flavor").textContent = `Swapped in the ${tier.name}. ${tier.blurb}.`;
+    }
+    state.gear[slot] = idx;
+    renderLab(); renderHeat(); refresh(true);
+  }
+
   // ---------- center: product card ----------
   const fmtBand = (v, band) => `${Math.max(0, v - band).toFixed(0)}–${Math.min(100, v + band).toFixed(0)}`;
 
@@ -85,15 +190,19 @@
         `<span class="bar"><i style="width:${(a ?? e)}%${k === "tox" ? ";background:#c05b5b" : ""}"></i></span></div>`;
     });
     $("stats").innerHTML = html;
+    const site = DATA.sites[state.site];
+    const capNote = p.batchUnits === site.batchCap ? ` <span class="dim">(site cap)</span>` : "";
     const stockStr = actual
       ? (state.stock > 0
-          ? `stock <b>${state.stock}u</b>`
+          ? `stock <b>${state.stock}u</b>/${site.stockCap}`
           : `<span class="warn">SOLD OUT — run a new batch</span>`)
-      : `batch ~${p.batchUnits}u (~$${Math.round(p.unitCost * p.batchUnits).toLocaleString()} to cook)`;
+      : `batch ~${p.batchUnits}u${capNote} (~$${Math.round(p.unitCost * p.batchUnits).toLocaleString()} to cook)`;
     $("costLine").innerHTML =
       `unit cost <b>$${p.unitCost.toFixed(2)}</b> · ${stockStr} · yield ×${p.yieldMult.toFixed(2)} · traceability ${p.trace.toFixed(0)}`;
 
     const warns = [];
+    if (state.cleanliness > site.cleanCap)
+      warns.push(`cleanliness capped at ${site.cleanCap} (${state.site}) — you can't run clean in filth`);
     if (p.quality.tox >= 50) warns.push("OD risk — bodies bring heat");
     if (p.trace >= 60) warns.push(`highly traceable signature (${p.trace.toFixed(0)}) — every deal is conspicuous`);
     else if (p.trace >= 40) warns.push(`distinctive signature (${p.trace.toFixed(0)}) — batches can be linked`);
@@ -216,7 +325,7 @@
   }
 
   function renderDealHint() {
-    const p = state.actual || SIM.computeProduct(currentRecipe(), false);
+    const p = state.actual || SIM.computeProduct(currentRecipe(), false, cookCtx());
     if (!p) { $("dealHint").textContent = ""; return; }
     const loc = DATA.locations[state.deal.location];
     const buyer = DATA.buyers[state.deal.buyer];
@@ -242,8 +351,10 @@
       `<b style="color:${tierColor}">${SIM.TIER_NAMES[tier]}</b> ` +
       `<span class="dim">(case ${SIM.caseStrength(h).toFixed(0)}) · ` +
       `evidence ${h.evidence.toFixed(0)} · identity ${h.identity.toFixed(0)}</span>`;
+    const rent = DATA.sites[state.site].rent;
     $("wallet").innerHTML =
       `Day ${state.clock.day} <span class="dim">(${state.clock.dealsToday}/${SIM.DEALS_PER_DAY} deals)</span> · ` +
+      `${state.site}${rent ? ` <span class="dim">rent $${rent}/day</span>` : ""} · ` +
       `&#128176; $${state.cash.toLocaleString()} &nbsp; &#128230; ` +
       (state.actual ? `${state.stock}u in stock` : `no batch cooked`);
     $("layLow").disabled = state.cash < 150;
@@ -272,6 +383,13 @@
         (fame >= 8 ? ` · <span class="warn">pattern tax: each famous sale +0.3 identity</span>` : "")
       : `“${brand}” fame 0 — nobody asks for it by name yet`;
 
+    // M3: the lab's paper trail — attribution surface, not suspicion. It proves
+    // nothing by itself; it attaches evidence to a person once evidence exists.
+    const ptLine = state.paperTrail > 0.01
+      ? `<div>lab paper trail: <b>+${state.paperTrail.toFixed(1)}</b> identity — ` +
+        `a lease, power bills, deliveries. Paper attaches the file to a person.</div>`
+      : "";
+
     const sigs = Object.entries(h.seizuresBySignature).sort((a, b) => b[1] - a[1]);
     const fileLines = sigs.length === 0
       ? `<div class="dim">No seized product on file. Seizures of matching signatures land here — and compound.</div>`
@@ -286,7 +404,7 @@
     $("caseFile").innerHTML =
       `<h2>The case against you (§4.7 — evidence never decays)</h2>` +
       `<div>${caseLine}</div>` +
-      `<div style="margin-top:4px">${fameLine}</div>` +
+      `<div style="margin-top:4px">${fameLine}</div>` + ptLine +
       `<div style="margin-top:6px">${fileLines}</div>`;
   }
 
@@ -356,7 +474,7 @@
 
   function refresh(keepActual) {
     if (!keepActual) { state.actual = null; $("logBatch").disabled = true; }
-    const expected = SIM.computeProduct(currentRecipe(), false);
+    const expected = SIM.computeProduct(currentRecipe(), false, cookCtx());
     if (!expected) {
       $("genName").textContent = "— set a recipe —";
       $("segments").innerHTML = ""; $("stats").innerHTML = "";
@@ -393,7 +511,7 @@
     refresh(true);
   });
   $("reroll").addEventListener("click", () => {
-    const expected = SIM.computeProduct(currentRecipe(), false);
+    const expected = SIM.computeProduct(currentRecipe(), false, cookCtx());
     if (!expected) return;
     state.genName = NAMES.generate(state.amounts, expected);
     $("genName").textContent = "“" + state.genName + "”";
@@ -401,8 +519,23 @@
   });
 
   $("runBatch").addEventListener("click", () => {
-    const preview = SIM.computeProduct(currentRecipe(), false);
+    const site = DATA.sites[state.site];
+    const preview = SIM.computeProduct(currentRecipe(), false, cookCtx());
     if (!preview) return;
+    // Stock accumulates ONLY for the same product signature — leftover units of a
+    // different recipe are written off, never silently rebadged as the new product
+    // (multi-product stock is banked; rebadging would be a free-money exploit).
+    const sig = SIM.signatureKey(currentRecipe());
+    const carried = state.actual && state.cookedSig === sig ? state.stock : 0;
+    // M3 redline: the stock cap pressures PLANNING — an over-capacity cook is blocked
+    // before any time or money is spent, never silently discarded after.
+    const over = SIM.overCapacity(site, carried, preview.batchUnits);
+    if (over > 0) {
+      $("flavor").textContent =
+        `Projected stock ${carried + preview.batchUnits}/${site.stockCap} — over capacity by ${over}u. ` +
+        `Sell down, shrink the batch, or move somewhere bigger.`;
+      return;
+    }
     const cookCost = Math.round(preview.unitCost * preview.batchUnits);
     if (cookCost > state.cash) {
       $("flavor").textContent =
@@ -412,30 +545,54 @@
     // The cook clock (§4.7.4): a full day passes — streets cool, markets digest, and if
     // there's a warrant out, cooking is when they hit the lab.
     SIM.dayTick(state.clock, state.heatState, state.market);
+    chargeRent();
     if (SIM.raidCheck(state.heatState)) {
-      const fine = Math.max(200, Math.round(state.cash * 0.25));
-      state.cash = Math.max(0, state.cash - fine);
+      // M3: a raid takes everything ON SITE — stock, gear, fine. The loss is
+      // player-authored: it equals what you chose to concentrate in one place.
+      const losses = SIM.raidLosses(state.gear, state.stock,
+        state.actual ? state.actual.unitCost : 0, state.cash);
+      const seizedGear = SIM.GEAR_SLOTS
+        .filter(s => state.gear[s] > 0)
+        .map(s => DATA.equipment[s][state.gear[s]].name);
+      state.cash = Math.max(0, state.cash - losses.fine);
       state.stock = 0;
       state.actual = null;
+      state.gear = SIM.newFreeLoadout(); // anti-death: you can always scrounge jars
+      state.gearOwned = { heat: [true, false, false], glass: [true, false, false] };
       SIM.applyRaid(state.heatState);
       state.prevTier = SIM.caseTier(state.heatState);
       $("saleResultWrap").style.display = "block";
       $("saleResult").innerHTML =
-        `<h2 style="color:#e07a5f">&#128680; RAID</h2>` +
-        `<div>They hit the lab mid-cook. Product seized, $${fine.toLocaleString()} gone in fines and lawyers.</div>` +
-        `<div class="dim" style="margin-top:4px">The prosecution played its hand — the case file thins out. They still know your face.</div>` +
-        `<div class="good" style="margin-top:4px">The career continues. Cook smarter.</div>`;
+        `<h2 style="color:#e07a5f">&#128680; RAID — ${state.site}</h2>` +
+        `<div>They hit the lab mid-cook. Everything on site went out the door in boxes:</div>` +
+        `<div class="warn">− ${losses.stockLost}u of product ($${losses.stockValue.toLocaleString()} sunk)</div>` +
+        (seizedGear.length
+          ? `<div class="warn">− ${seizedGear.join(", ")} — $${losses.gearValue.toLocaleString()} of gear, seized</div>`
+          : `<div class="dim">− no gear worth taking (scavenged kit survives by being worthless)</div>`) +
+        `<div class="warn">− $${losses.fine.toLocaleString()} in fines and lawyers</div>` +
+        `<div class="dim" style="margin-top:4px">The prosecution played its hand — the case file thins out. They still know your face.` +
+        (site.rent ? ` The rent, insultingly, keeps burning.` : "") + `</div>` +
+        `<div class="good" style="margin-top:4px">The career continues. Back to scrounged jars — cook smarter.</div>`;
       $("flavor").textContent = "";
+      renderLab();
       refresh(false);
       renderHeat();
       return;
     }
-    const actual = SIM.computeProduct(currentRecipe(), true);
+    const actual = SIM.computeProduct(currentRecipe(), true, cookCtx());
     state.cash -= cookCost;
     state.actual = actual;
-    state.stock = actual.batchUnits; // a fresh batch replaces whatever was left
+    const writtenOff = state.stock - carried;
+    state.stock = carried + actual.batchUnits; // same-signature stock accumulates (M3)
+    state.cookedSig = sig;
+    // M3: the paper trail — cooking at a named address attaches the file to a person.
+    const pt = SIM.applyPaperTrail(state.heatState, site.paperTrail);
+    state.paperTrail += pt;
     $("logBatch").disabled = false;
-    $("flavor").textContent = `Cooked ${actual.batchUnits}u for $${cookCost.toLocaleString()}.`;
+    $("flavor").textContent = `Cooked ${actual.batchUnits}u for $${cookCost.toLocaleString()}.` +
+      (writtenOff > 0 ? ` Wrote off ${writtenOff}u of the old product.` : "") +
+      (site.rent ? ` Rent −$${site.rent}.` : "") +
+      (pt > 0 ? ` Paper trail +${pt} identity — the ${state.site} has your name near it.` : "");
     refresh(true);
     renderHeat();
     announceTier();
@@ -449,6 +606,7 @@
     for (const s in DATA.segments) pressureBefore[s] = SIM.floodPressure(state.market, s);
     SIM.layLow(state.heatState);
     SIM.dayTick(state.clock, state.heatState, state.market);
+    const rent = chargeRent(); // M3: laying low finally costs what §4.7.6 said it should
     const cooled = Object.entries(streetBefore)
       .filter(([, v]) => v >= 1)
       .map(([s, v]) => `${s} ${v.toFixed(0)}→${state.heatState.street[s].toFixed(0)}`)
@@ -459,6 +617,7 @@
     $("flavor").textContent =
       (cooled ? `Laid low. Streets cooled: ${cooled}.` : "Laid low. The streets were already cold.") +
       (recovered ? ` Markets breathing again: ${recovered}.` : "") +
+      (rent ? ` Rent −$${rent} — the ${state.site} bleeds even when idle.` : "") +
       " The file doesn't shrink.";
     renderHeat();
     refresh(true);
@@ -503,7 +662,9 @@
 
     // deals cost time (M2.5a): every handoff — clean or blown — burns part of the day
     if (SIM.dealTick(state.clock, state.heatState, state.market)) {
-      res.read.push(`The day turns — Day ${state.clock.day}. Streets cool a little; markets digest.`);
+      const rent = chargeRent(); // M3: the day rolled, the rent burns
+      res.read.push(`The day turns — Day ${state.clock.day}.` +
+        (rent ? ` Rent −$${rent}.` : "") + ` Streets cool a little; markets digest.`);
     }
 
     state.sales.unshift({
@@ -534,7 +695,7 @@
   // ---------- notebook ----------
   $("logBatch").addEventListener("click", () => {
     if (!state.actual) return;
-    const expected = SIM.computeProduct(currentRecipe(), false);
+    const expected = SIM.computeProduct(currentRecipe(), false, cookCtx());
     const a = state.actual, q = a.quality;
     let bestSeg = "—", bestMargin = -1;
     const nbBrand = $("brandName").value || state.genName || "";
@@ -596,6 +757,7 @@
     refresh(false);
   }
 
+  renderLab();
   renderHeat();
   refresh(false);
 })();

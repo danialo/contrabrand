@@ -18,16 +18,21 @@ number here is a starting point for play-tuning; every BEHAVIOR is a pinned test
 
 - **Rent burns on every `dayTick`** — cook days, deal days, and Lay Low days alike.
   Laying low at the Suite finally costs what §4.7.6 always said it should.
-- **Paper trail** is the site's visibility hook: a bigger operation generates paper
-  that points at *you*, so it feeds the **identity** pool per cook (attributed in the
-  cook log, M2.5b contract). It is earned (you chose the site and chose to cook), never
-  ambient — idle days add nothing. *Deliberate deviation from the brief's "exposure
-  baseline" hook: deal exposure belongs to the sale venue, and street pools are
-  per-segment; a lab's footprint belongs in the case file, and identity is the pool
-  that turns evidence into a warrant.*
-- **Stock cap**: a cook that would overflow the site is capped at what fits ("no room
-  to store the rest"). This is the storage system folded into space, per the design
-  lead's guardrail — dedicated off-site stashes stay banked.
+- **Paper trail** is the site's visibility hook, and it is **attribution surface, not
+  suspicion** (design-lead phrasing): paper does not prove product exists; it helps
+  attach known product evidence to a person once evidence exists. That is why it feeds
+  the **identity** pool per cook (attributed in the cook log, M2.5b contract) — it
+  enters the √(evidence × identity) model and feels slow until paired with evidence,
+  then suddenly relevant. Earned (you chose the site and chose to cook), never ambient
+  — idle days add nothing. *Deliberate deviation from the brief's "exposure baseline"
+  hook: deal exposure belongs to the sale venue, and street pools are per-segment; a
+  lab's footprint belongs in the case file.*
+- **Stock cap pressures production PLANNING, not post-cook overflow** (redline,
+  2026-07-05): the cook button previews `projected stock: 72 / 60 — over capacity by
+  12u` and an over-capacity cook is **blocked** (no silent discard, no time spent).
+  Sell down or move up — the decision happens before the cook, deliberately. This is
+  the storage system folded into space per the design lead's guardrail; dedicated
+  off-site stashes stay banked.
 - **Moving sites** costs one `dayTick` (pack the lab) plus the new buy-in. Gear moves
   with you. Downgrading is always available — that's the setback-recovery path.
 
@@ -49,9 +54,11 @@ number here is a starting point for play-tuning; every BEHAVIOR is a pinned test
 | Standard Glass | $140 | ×1.10 | — | +4 |
 | Signature Column Set | $600 | ×1.22 | pur +4 | +10 |
 
-- Trace adds are the thesis: **well-made product is identifiable product.** Halo at
-  trace 55 hits 79 with the full rig — linkRate 0.53 → 0.67, so the case file
-  compounds a third faster for the same seizures.
+- Trace adds are the thesis, and the causal chain matters (redline): precision gear
+  produces more **consistent** product → consistent product shares a stronger forensic
+  signature → stronger signatures link seizures faster. It is never "nice equipment is
+  illegal evidence by itself." Halo at trace 55 hits 79 with the full rig — linkRate
+  0.53 → 0.67, so the case file compounds a third faster for the same seizures.
 - Sigma multiplier interacts with mode: a Precision Rig makes Rushed (σ9 → σ4) nearly
   as tight as bare-handed Standard. Gear buys back process risk — for a price the
   case file remembers.
@@ -74,6 +81,12 @@ Everything on site is taken — no per-site seizure percentages. The Squat "lose
 nothing" **emergently**, because a squat holds 60 cheap units and $0 of gear, not
 because the raid is gentler there. You keep the site itself (the rent keeps burning
 through the raid — insult to injury, and correct).
+
+**Anti-death rule (redline):** a raid is a setback, never a hard stop. Tier-0 gear in
+both slots is free ("Scavenged Hotplate", "Scrounged Jars") — after a raid the loadout
+reverts to it automatically; you can always scrounge jars. Downgrading to the Squat is
+always available. Pinned invariant: after a full raid wipe, a minimal squat cook is
+still affordable and the career can climb back.
 
 ## Sim API changes (all optional-arg, nothing existing breaks)
 
@@ -104,6 +117,15 @@ through the raid — insult to injury, and correct).
 5. **Shadow invariants:** gear trace adds are strictly positive above tier 1; sigma
    multipliers strictly decrease across tiers; cleanliness 100 at the Squat produces
    exactly the purity of cleanliness 55; paper trail accrues only on cook, never idle.
+
+6. **Negative criterion (redline — the S6 guard):** M3 must not change the primary
+   verb from *formulate* to *upgrade*. A better site or gear improves the economics
+   and risk profile of an already sensible product; it can never make a nonsensical
+   product viable. Pinned: pure chalk cooked on the full rig at the Clean Suite still
+   sells zero units everywhere — gear touches yield/variance/trace/quality, never
+   `effectMag`.
+7. **Anti-death:** tier-0 gear costs $0 in both slots; from a post-raid wipe (free
+   gear, empty stock), a minimal squat cook is affordable and recovery is playable.
 
 (Brief criterion #5 — "no new panel" — is a review checklist item on the UI diff,
 not a unit test.)

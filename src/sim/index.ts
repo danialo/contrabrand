@@ -12,6 +12,8 @@ export * from "./exposure";
 export * from "./heat";
 export * from "./brand";
 export * from "./clock";
+export * from "./sites";
+export * from "./equipment";
 
 import { INGREDIENTS, QKEYS } from "./ingredients";
 import { SEGMENTS } from "./segments";
@@ -29,6 +31,9 @@ import {
   newBrandBook, recordBrandSale, repMultiplier, streetName,
 } from "./brand";
 import { DEALS_PER_DAY, dayTick, dealTick, newClock } from "./clock";
+import { DEFAULT_SITE, SITES, overCapacity, raidLosses, siteDailyCost } from "./sites";
+import { EQUIPMENT, GEAR_SLOTS, SLOT_LABELS, gearMods, gearValue, newFreeLoadout } from "./equipment";
+import { applyPaperTrail } from "./heat";
 
 // --- Compatibility shims for the vanilla sandbox UI (src/ui/app.js).
 // The UI predates the TS extraction and consumes DATA/SIM/NAMES globals;
@@ -36,6 +41,7 @@ import { DEALS_PER_DAY, dayTick, dealTick, newClock } from "./clock";
 export const DATA = {
   ingredients: INGREDIENTS, segments: SEGMENTS, archetypes: ARCHETYPES,
   locations: LOCATIONS, buyers: BUYERS, dealSizes: DEAL_SIZES,
+  sites: SITES, equipment: EQUIPMENT,
 };
 export const SIM = {
   QKEYS, computeProduct, evalSegment, archetypeRead, streetRead,
@@ -46,5 +52,7 @@ export const SIM = {
   newBrandBook, recordBrandSale, brandRep, brandFame, streetName, burnBrand,
   brandAnchor, driftDistance, repMultiplier, lineageName,
   DEALS_PER_DAY, newClock, dealTick, dayTick,
+  DEFAULT_SITE, GEAR_SLOTS, SLOT_LABELS, siteDailyCost, overCapacity, raidLosses,
+  gearMods, gearValue, newFreeLoadout, applyPaperTrail,
 };
 export const NAMES = { generate: generateName, slang: slangLine };

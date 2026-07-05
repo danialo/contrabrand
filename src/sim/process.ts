@@ -4,6 +4,8 @@
 
 import { QKEYS } from "./ingredients";
 import type { QualityKey } from "./ingredients";
+import { gearMods, type GearLoadout } from "./equipment";
+import type { Site } from "./sites";
 import { blend, type ProcessMode, type Recipe } from "./recipe";
 
 export interface ModeSpec { sigma: number; costMult: number; bonus: number }
@@ -50,11 +52,21 @@ function gauss(): number { // Box-Muller
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
+/** M3 — where and with what this cook runs. Omitted = legacy bare-handed behavior
+ *  (harness and older tests are regression proof that nothing existing moved). */
+export interface CookContext {
+  site?: Site;
+  gear?: GearLoadout;
+}
+
 /** noise=false → deterministic expectation; noise=true → an actual rolled batch. */
-export function computeProduct(recipe: Recipe, noise: boolean): Product | null {
+export function computeProduct(recipe: Recipe, noise: boolean, ctx: CookContext = {}): Product | null {
   const b = blend(recipe.amounts);
   if (!b) return null;
   const mode = MODES[recipe.mode];
+  const mods = ctx.gear ? gearMods(ctx.gear) : null;
+  // Gear buys back process risk: precision tightens the mode's own variance.
+  const sigma = mode.sigma * (mods?.sigmaMult ?? 1);
   const effects = [...b.effects];
   const effectMag = Math.hypot(...b.effects); // pre-noise: the recipe's identity (S6)
   const q = { ...b.quality };
@@ -65,23 +77,27 @@ export function computeProduct(recipe: Recipe, noise: boolean): Product | null {
   q.stab -= 12 * d;
   q.tox += 9 * Math.max(d, 0) - 3 * Math.max(-d, 0);
 
-  // Cleanliness: purity vs cost
-  const c = (recipe.cleanliness - 50) / 50;
+  // Cleanliness: purity vs cost — CLAMPED by the site (M3): you can't run clean in
+  // filth. The clamp also means you don't pay for cleanliness the site can't deliver.
+  const cleanEff = Math.min(recipe.cleanliness, ctx.site?.cleanCap ?? 100);
+  const c = (cleanEff - 50) / 50;
   q.pur += 14 * c;
   q.smooth += 4 * c;
 
-  // Cut Ratio: yield vs everything honest
+  // Cut Ratio: yield vs everything honest. Gear yield folds into the same multiplier:
+  // more units from the same input also dilutes ingredient cost per unit.
   const cut = recipe.cutRatio / 100;
-  const yieldMult = 1 + cut;
+  const yieldMult = (1 + cut) * (mods?.yieldMult ?? 1);
   q.pot -= 28 * cut;
   q.pur -= 22 * cut;
   q.smooth -= 8 * cut;
 
   if (mode.bonus) { q.pur += mode.bonus; q.stab += mode.bonus; q.smooth += mode.bonus; }
+  if (mods) for (const k in mods.quality) q[k as QualityKey] += mods.quality[k as QualityKey] ?? 0;
 
   if (noise) {
-    effects.forEach((_, i) => (effects[i] += gauss() * mode.sigma * 0.8));
-    QKEYS.forEach(k => (q[k] += gauss() * mode.sigma));
+    effects.forEach((_, i) => (effects[i] += gauss() * sigma * 0.8));
+    QKEYS.forEach(k => (q[k] += gauss() * sigma));
   }
   effects.forEach((_, i) => (effects[i] = clamp(effects[i], -100, 100)));
   QKEYS.forEach(k => (q[k] = clamp(q[k], 0, 100)));
@@ -92,17 +108,20 @@ export function computeProduct(recipe: Recipe, noise: boolean): Product | null {
     Math.max(c, 0) * 2.2 +
     (recipe.mode === "Attended" ? 1.5 : 0);
 
+  const rawUnits = Math.round(
+    (Object.values(recipe.amounts).reduce((a, b) => a + b, 0) / 100) *
+    BASE_BATCH_UNITS * yieldMult);
+
   return {
     effects,
     effectMag,
     quality: q,
-    trace: clamp(b.trace, 0, 100),
+    // Consistency IS forensic resemblance: precision gear makes batches link (§4.7.2).
+    trace: clamp(b.trace + (mods?.traceAdd ?? 0), 0, 100),
     yieldMult,
-    batchUnits: Math.round(
-      (Object.values(recipe.amounts).reduce((a, b) => a + b, 0) / 100) *
-      BASE_BATCH_UNITS * yieldMult),
+    batchUnits: Math.min(rawUnits, ctx.site?.batchCap ?? Infinity),
     unitCost: Math.round(unitCost * 100) / 100,
-    band: mode.sigma * 1.6,
+    band: sigma * 1.6,
     cutFlag: cut > 0.25,
   };
 }

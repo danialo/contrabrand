@@ -29,10 +29,13 @@ var CONTRABRAND = (() => {
     DATA: () => DATA,
     DEALS_PER_DAY: () => DEALS_PER_DAY,
     DEAL_SIZES: () => DEAL_SIZES,
+    DEFAULT_SITE: () => DEFAULT_SITE,
     DRIFT_FAMILY: () => DRIFT_FAMILY,
     DRIFT_SAME: () => DRIFT_SAME,
     EFFECT_AXES: () => EFFECT_AXES,
     EFFECT_REF: () => EFFECT_REF,
+    EQUIPMENT: () => EQUIPMENT,
+    GEAR_SLOTS: () => GEAR_SLOTS,
     INGREDIENTS: () => INGREDIENTS,
     LOCATIONS: () => LOCATIONS,
     MODES: () => MODES,
@@ -41,8 +44,11 @@ var CONTRABRAND = (() => {
     SCALE: () => SCALE,
     SEGMENTS: () => SEGMENTS,
     SIM: () => SIM,
+    SITES: () => SITES,
+    SLOT_LABELS: () => SLOT_LABELS,
     TIER_NAMES: () => TIER_NAMES,
     applyDeal: () => applyDeal,
+    applyPaperTrail: () => applyPaperTrail,
     applyRaid: () => applyRaid,
     archetypeRead: () => archetypeRead,
     blend: () => blend,
@@ -62,17 +68,22 @@ var CONTRABRAND = (() => {
     driftDistance: () => driftDistance,
     evalSegment: () => evalSegment,
     floodPressure: () => floodPressure,
+    gearMods: () => gearMods,
+    gearValue: () => gearValue,
     generateName: () => generateName,
     heatExposure: () => heatExposure,
     layLow: () => layLow,
     lineageName: () => lineageName,
     newBrandBook: () => newBrandBook,
     newClock: () => newClock,
+    newFreeLoadout: () => newFreeLoadout,
     newHeat: () => newHeat,
     newMarket: () => newMarket,
     noveltyFor: () => noveltyFor,
+    overCapacity: () => overCapacity,
     previewDeal: () => previewDeal,
     raidCheck: () => raidCheck,
+    raidLosses: () => raidLosses,
     ratios: () => ratios,
     recordBrandSale: () => recordBrandSale,
     recordSale: () => recordSale,
@@ -80,6 +91,7 @@ var CONTRABRAND = (() => {
     resolveDeal: () => resolveDeal,
     shiftTrend: () => shiftTrend,
     signatureKey: () => signatureKey,
+    siteDailyCost: () => siteDailyCost,
     slangLine: () => slangLine,
     streetName: () => streetName,
     streetRead: () => streetRead,
@@ -291,6 +303,83 @@ var CONTRABRAND = (() => {
     return { effects, quality, ingCost, trace };
   }
 
+  // src/sim/equipment.ts
+  var GEAR_SLOTS = ["heat", "glass"];
+  var SLOT_LABELS = { heat: "heat source", glass: "glassware" };
+  var EQUIPMENT = {
+    heat: [
+      {
+        name: "Scavenged Hotplate",
+        cost: 0,
+        sigmaMult: 1,
+        yieldMult: 1,
+        traceAdd: 0,
+        blurb: "wobbly, anonymous \u2014 every batch its own animal"
+      },
+      {
+        name: "Lab Burner",
+        cost: 220,
+        sigmaMult: 0.7,
+        yieldMult: 1,
+        traceAdd: 6,
+        blurb: "a steady flame \u2014 batches start resembling each other"
+      },
+      {
+        name: "Precision Thermal Rig",
+        cost: 850,
+        sigmaMult: 0.45,
+        yieldMult: 1,
+        traceAdd: 14,
+        blurb: "every batch a twin of the last \u2014 a forensic family portrait"
+      }
+    ],
+    glass: [
+      {
+        name: "Scrounged Jars",
+        cost: 0,
+        sigmaMult: 1,
+        yieldMult: 1,
+        traceAdd: 0,
+        blurb: "you can always scrounge jars"
+      },
+      {
+        name: "Standard Glass",
+        cost: 140,
+        sigmaMult: 1,
+        yieldMult: 1.1,
+        traceAdd: 4,
+        blurb: "less lost to the walls of bad containers"
+      },
+      {
+        name: "Signature Column Set",
+        cost: 600,
+        sigmaMult: 1,
+        yieldMult: 1.22,
+        traceAdd: 10,
+        quality: { pur: 4 },
+        blurb: "clean separations, distinctive residue profile"
+      }
+    ]
+  };
+  var newFreeLoadout = () => ({ heat: 0, glass: 0 });
+  function gearMods(loadout) {
+    const mods = { sigmaMult: 1, yieldMult: 1, traceAdd: 0, quality: {} };
+    for (const slot of GEAR_SLOTS) {
+      const tier = EQUIPMENT[slot][loadout[slot]];
+      mods.sigmaMult *= tier.sigmaMult;
+      mods.yieldMult *= tier.yieldMult;
+      mods.traceAdd += tier.traceAdd;
+      for (const k in tier.quality ?? {}) {
+        const key = k;
+        mods.quality[key] = (mods.quality[key] ?? 0) + (tier.quality[key] ?? 0);
+      }
+    }
+    return mods;
+  }
+  function gearValue(loadout) {
+    return GEAR_SLOTS.reduce((sum, slot) => sum + EQUIPMENT[slot][loadout[slot]].cost, 0);
+  }
+
   // src/sim/process.ts
   var MODES = {
     Rushed: { sigma: 9, costMult: 0.85, bonus: 0 },
@@ -306,10 +395,12 @@ var CONTRABRAND = (() => {
     while (v === 0) v = Math.random();
     return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
   }
-  function computeProduct(recipe, noise) {
+  function computeProduct(recipe, noise, ctx = {}) {
     const b = blend(recipe.amounts);
     if (!b) return null;
     const mode = MODES[recipe.mode];
+    const mods = ctx.gear ? gearMods(ctx.gear) : null;
+    const sigma = mode.sigma * (mods?.sigmaMult ?? 1);
     const effects = [...b.effects];
     const effectMag = Math.hypot(...b.effects);
     const q = { ...b.quality };
@@ -317,11 +408,12 @@ var CONTRABRAND = (() => {
     q.pot += 18 * d;
     q.stab -= 12 * d;
     q.tox += 9 * Math.max(d, 0) - 3 * Math.max(-d, 0);
-    const c = (recipe.cleanliness - 50) / 50;
+    const cleanEff = Math.min(recipe.cleanliness, ctx.site?.cleanCap ?? 100);
+    const c = (cleanEff - 50) / 50;
     q.pur += 14 * c;
     q.smooth += 4 * c;
     const cut = recipe.cutRatio / 100;
-    const yieldMult = 1 + cut;
+    const yieldMult = (1 + cut) * (mods?.yieldMult ?? 1);
     q.pot -= 28 * cut;
     q.pur -= 22 * cut;
     q.smooth -= 8 * cut;
@@ -330,24 +422,27 @@ var CONTRABRAND = (() => {
       q.stab += mode.bonus;
       q.smooth += mode.bonus;
     }
+    if (mods) for (const k in mods.quality) q[k] += mods.quality[k] ?? 0;
     if (noise) {
-      effects.forEach((_, i) => effects[i] += gauss() * mode.sigma * 0.8);
-      QKEYS.forEach((k) => q[k] += gauss() * mode.sigma);
+      effects.forEach((_, i) => effects[i] += gauss() * sigma * 0.8);
+      QKEYS.forEach((k) => q[k] += gauss() * sigma);
     }
     effects.forEach((_, i) => effects[i] = clamp(effects[i], -100, 100));
     QKEYS.forEach((k) => q[k] = clamp(q[k], 0, 100));
     const unitCost = b.ingCost / yieldMult * mode.costMult + Math.max(c, 0) * 2.2 + (recipe.mode === "Attended" ? 1.5 : 0);
+    const rawUnits = Math.round(
+      Object.values(recipe.amounts).reduce((a, b2) => a + b2, 0) / 100 * BASE_BATCH_UNITS * yieldMult
+    );
     return {
       effects,
       effectMag,
       quality: q,
-      trace: clamp(b.trace, 0, 100),
+      // Consistency IS forensic resemblance: precision gear makes batches link (§4.7.2).
+      trace: clamp(b.trace + (mods?.traceAdd ?? 0), 0, 100),
       yieldMult,
-      batchUnits: Math.round(
-        Object.values(recipe.amounts).reduce((a, b2) => a + b2, 0) / 100 * BASE_BATCH_UNITS * yieldMult
-      ),
+      batchUnits: Math.min(rawUnits, ctx.site?.batchCap ?? Infinity),
       unitCost: Math.round(unitCost * 100) / 100,
-      band: mode.sigma * 1.6,
+      band: sigma * 1.6,
       cutFlag: cut > 0.25
     };
   }
@@ -768,6 +863,11 @@ var CONTRABRAND = (() => {
       linkRate
     };
   }
+  function applyPaperTrail(heat, amount) {
+    const before = heat.identity;
+    heat.identity = clamp4(heat.identity + amount, 0, 100);
+    return heat.identity - before;
+  }
   function cookTick(heat) {
     const decay = caseTier(heat) >= 1 ? 0.1 : 0.15;
     for (const s in heat.street) heat.street[s] = Math.max(0, heat.street[s] * (1 - decay));
@@ -939,6 +1039,48 @@ var CONTRABRAND = (() => {
     rollDay(clock, heat, market);
   }
 
+  // src/sim/sites.ts
+  var SITES = {
+    "The Squat": {
+      buyIn: 0,
+      rent: 0,
+      batchCap: 45,
+      stockCap: 60,
+      cleanCap: 55,
+      paperTrail: 0,
+      blurb: "nobody's name on anything \u2014 including the lease you don't have"
+    },
+    "Rented Workshop": {
+      buyIn: 250,
+      rent: 35,
+      batchCap: 90,
+      stockCap: 150,
+      cleanCap: 85,
+      paperTrail: 0.05,
+      blurb: "a landlord, a schedule, a neighbor who notices vans"
+    },
+    "Clean Suite": {
+      buyIn: 1800,
+      rent: 110,
+      batchCap: 160,
+      stockCap: 300,
+      cleanCap: 100,
+      paperTrail: 0.15,
+      blurb: "deliveries, power bills, a lease \u2014 a fat, seizable fact with your name near it"
+    }
+  };
+  var DEFAULT_SITE = "The Squat";
+  var siteDailyCost = (site) => site.rent;
+  function overCapacity(site, stock, batchUnits) {
+    return Math.max(0, stock + batchUnits - site.stockCap);
+  }
+  function raidLosses(gear, stock, unitCost, cash) {
+    const stockValue = Math.round(stock * unitCost);
+    const gv = gearValue(gear);
+    const fine = Math.max(200, Math.round(cash * 0.25));
+    return { stockLost: stock, stockValue, gearValue: gv, fine, total: stockValue + gv + fine };
+  }
+
   // src/sim/index.ts
   var DATA = {
     ingredients: INGREDIENTS,
@@ -946,7 +1088,9 @@ var CONTRABRAND = (() => {
     archetypes: ARCHETYPES,
     locations: LOCATIONS,
     buyers: BUYERS,
-    dealSizes: DEAL_SIZES
+    dealSizes: DEAL_SIZES,
+    sites: SITES,
+    equipment: EQUIPMENT
   };
   var SIM = {
     QKEYS,
@@ -987,7 +1131,17 @@ var CONTRABRAND = (() => {
     DEALS_PER_DAY,
     newClock,
     dealTick,
-    dayTick
+    dayTick,
+    DEFAULT_SITE,
+    GEAR_SLOTS,
+    SLOT_LABELS,
+    siteDailyCost,
+    overCapacity,
+    raidLosses,
+    gearMods,
+    gearValue,
+    newFreeLoadout,
+    applyPaperTrail
   };
   var NAMES = { generate: generateName, slang: slangLine };
   return __toCommonJS(index_exports);
