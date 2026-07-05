@@ -12,11 +12,11 @@
   h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #8fa3c7; margin: 4px 0 8px; }
   #cols { display: flex; gap: 10px; padding: 0 10px; align-items: flex-start; }
   .panel { background: #1d1f26; border: 1px solid #2e313c; border-radius: 6px; padding: 10px; }
-  #left { width: 300px; }
+  #left { width: 330px; }
   #center { width: 340px; }
   #right { flex: 1; }
   .row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
-  .row label { width: 108px; color: #aaa; }
+  .row label { width: 112px; color: #aaa; white-space: nowrap; }
   .row input[type=range] { flex: 1; }
   .row .val { width: 34px; text-align: right; color: #e8c66a; }
   .modes label { margin-right: 10px; color: #ccc; white-space: nowrap; display: inline-block; }
@@ -45,7 +45,8 @@
   button:hover { background: #40507a; }
   button:disabled { opacity: 0.35; cursor: default; }
   #actions { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #3a3f4e;
-             display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+             display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  #actions button { padding: 3px 8px; font-size: 12px; }
   #flavor { color: #b8a45f; font-style: italic; width: 100%; }
   table { border-collapse: collapse; width: 100%; margin-top: 6px; font-size: 12px; }
   th, td { border: 1px solid #2e313c; padding: 3px 6px; text-align: left; }
@@ -90,7 +91,7 @@
       <div id="productCard">
         <div id="genName" class="dim">— set a recipe —</div>
         <div class="row" style="margin-top:4px">
-          <span class="dim">brand:</span>
+          <span class="dim">Brand:</span>
           <input id="brandName" placeholder="(accept or edit)">
           <button id="reroll" title="regenerate name">&#8635;</button>
           <button id="burnBrand" title="retire this name — rep, fame, and street names gone; the case file stays">&#128293;</button>
@@ -107,9 +108,9 @@
     <div id="right" class="panel">
       <h2>The Deal (§4.6 — a high-margin sale is not automatically a good sale)</h2>
       <div id="dealSetup" class="row" style="gap:10px">
-        <label style="width:auto">where <select id="dealLocation"></select></label>
-        <label style="width:auto">who <select id="dealBuyer"></select></label>
-        <label style="width:auto">size <select id="dealSize"></select></label>
+        <label style="width:auto">Where <select id="dealLocation"></select></label>
+        <label style="width:auto">Who <select id="dealBuyer"></select></label>
+        <label style="width:auto">Size <select id="dealSize"></select></label>
       </div>
       <div id="dealHint" class="dim" style="margin:4px 0 8px"></div>
       <h2>Customers (§2.4 — needs · preferences · requirements)</h2>

@@ -23,7 +23,7 @@ export interface GearTier {
 export const GEAR_SLOTS = ["heat", "glass"] as const;
 export type GearSlot = (typeof GEAR_SLOTS)[number];
 
-export const SLOT_LABELS: Record<GearSlot, string> = { heat: "heat source", glass: "glassware" };
+export const SLOT_LABELS: Record<GearSlot, string> = { heat: "Heat Source", glass: "Glassware" };
 
 export const EQUIPMENT: Record<GearSlot, GearTier[]> = {
   heat: [

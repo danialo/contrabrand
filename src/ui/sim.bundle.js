@@ -324,7 +324,7 @@ var CONTRABRAND = (() => {
 
   // src/sim/equipment.ts
   var GEAR_SLOTS = ["heat", "glass"];
-  var SLOT_LABELS = { heat: "heat source", glass: "glassware" };
+  var SLOT_LABELS = { heat: "Heat Source", glass: "Glassware" };
   var EQUIPMENT = {
     heat: [
       {

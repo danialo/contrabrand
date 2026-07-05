@@ -96,7 +96,7 @@
     const siteRow = document.createElement("div");
     siteRow.className = "row";
     const siteLabel = document.createElement("label");
-    siteLabel.textContent = "site";
+    siteLabel.textContent = "Site";
     const siteSel = document.createElement("select");
     for (const name in DATA.sites) {
       const s = DATA.sites[name];
@@ -183,9 +183,9 @@
 
   function renderProduct(expected, actual) {
     const p = actual || expected;
-    $("streetRead").textContent = "street read: " + SIM.streetRead(p);
+    $("streetRead").textContent = "Street read: " + SIM.streetRead(p);
     const arch = SIM.archetypeRead(p);
-    $("archRead").textContent = `known analog: ${arch.read} (d=${arch.dist})`;
+    $("archRead").textContent = `Known analog: ${arch.read} (d=${arch.dist})`;
 
     let html = "";
     ELABEL.forEach((name, i) => {
