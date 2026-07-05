@@ -1,11 +1,14 @@
 # CONTRABRAND — Design Doc (v0.9)
 
-> **STATUS: M3 built & playtested (design lead, 2026-07-05 — findings F1–F10 in
-> `PLAYTEST-M3.md`) · next build: M3.5 Demand Access (`M3.5-SPEC.md`, commissioned).**
-> The playtest converged on one structural bottleneck: production rewards scale,
-> diversity, and precision; demand only pays for cheap volume into the deepest
-> segment. M3.5 thesis: *Contrabrand doesn't scale because the player owns a bigger
-> room — it scales because the player earns demand worth filling.*
+> **STATUS: M3 + M3.5 (Demand Access: channels + standing orders) built · next:
+> M3.5 playtest.** The M3 playtest (F1–F10, `PLAYTEST-M3.md`) converged on one
+> bottleneck — production rewards scale, diversity, and precision; demand only paid
+> for cheap volume into the deepest segment — and M3.5 (`M3.5-SPEC.md`, approved
+> with redlines) is the counterweight: *reputation buys access; access creates
+> commitments; commitments justify capability.* Three channels earned via rep +
+> fame + a proven product family; trust-gated order sizes; specs checked against
+> the ROLLED batch (gear variance is contract reliability now); premium channels
+> reject the cheap-volume monoculture by pinned test. 147 invariants green.
 > The M3 slice (`M3-BRIEF.md` + `M3-SPEC.md`, both sign-off'd) physicalizes the thesis —
 > capability creates value; capability creates footprint: 3 sites (rent burns on every
 > rolled day; caps on batch/stock/cleanliness; paper-trail identity per cook), 2×3 gear
