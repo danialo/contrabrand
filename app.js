@@ -480,7 +480,26 @@
       $("segments").innerHTML = ""; $("stats").innerHTML = "";
       $("costLine").textContent = ""; $("prodWarnings").textContent = "";
       $("streetRead").textContent = ""; $("archRead").textContent = "";
+      $("runBatch").disabled = true;
+      $("runBatch").textContent = "⚡ Run Batch";
       return;
+    }
+    // The button knows what it costs and greys out when the cook is blocked —
+    // can't afford it, or the site has no room for it (M3).
+    {
+      const btn = $("runBatch");
+      const site = DATA.sites[state.site];
+      const cookCost = Math.round(expected.unitCost * expected.batchUnits);
+      const sig = SIM.signatureKey(currentRecipe());
+      const carried = state.actual && state.cookedSig === sig ? state.stock : 0;
+      const over = SIM.overCapacity(site, carried, expected.batchUnits);
+      btn.textContent = `⚡ Run Batch ($${cookCost.toLocaleString()})`;
+      btn.disabled = cookCost > state.cash || over > 0;
+      btn.title = cookCost > state.cash
+        ? `needs $${cookCost.toLocaleString()} — you have $${state.cash.toLocaleString()}. Shrink the sliders or cheapen the recipe.`
+        : over > 0
+          ? `no room: projected stock ${carried + expected.batchUnits}/${site.stockCap} — sell down or move somewhere bigger`
+          : "";
     }
     if (!state.genName || !keepActual) {
       state.genName = NAMES.generate(state.amounts, expected);
