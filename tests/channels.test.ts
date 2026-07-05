@@ -1,0 +1,226 @@
+// M3.5-SPEC.md pinned tests — Demand Access: Channels + Standing Orders.
+// Thesis under test: reputation buys access; access creates commitments; commitments
+// justify capability. And the anti-monoculture gate: channels create product
+// diversity, never deeper wallets for the same product.
+
+import { describe, expect, it } from "vitest";
+import {
+  CHANNELS, SITES, TRUST_FULFILL, TRUST_MISS, acceptOrder, applyDeal, caseTier,
+  channelUnlocked, checkSpec, computeProduct, floodPressure, fulfillOrder,
+  newBrandBook, newChannelBook, newHeat, newMarket, recordBrandSale, rollOrder,
+  tickChannels, type Recipe, type Requirement,
+} from "../src/sim";
+
+const ALL_INGREDIENTS = ["Spark Base", "Velvet Binder", "Glass Bloom", "Grave Salt", "Neon Spores", "Chalk Dust"];
+
+function recipe(
+  amounts: Record<string, number>,
+  mode: Recipe["mode"] = "Standard",
+  intensity = 50, cleanliness = 50, cutRatio = 0,
+): Recipe {
+  const full: Record<string, number> = {};
+  for (const i of ALL_INGREDIENTS) full[i] = amounts[i] ?? 0;
+  return { amounts: full, mode, intensity, cleanliness, cutRatio };
+}
+
+const HALO = recipe({ "Velvet Binder": 50, "Glass Bloom": 50 }, "Attended", 40, 85);
+const LULL = recipe({ "Grave Salt": 55, "Velvet Binder": 45 }, "Attended", 40, 80);
+// The measured dominant strategy from the M3 playtest (F10) — cheap Spark volume.
+const CHEAP_VOLUME = recipe({ "Spark Base": 100, "Velvet Binder": 66 }, "Standard", 55, 45, 15);
+
+/** A brand book with real sales history: `sales` on-recipe sales into `seg`. */
+function provenBrand(name: string, r: Recipe, seg: string, sales: number) {
+  const book = newBrandBook();
+  for (let i = 0; i < sales; i++) {
+    recordBrandSale(book, name, seg, { recipe: r, size: "Normal", moved: 20 });
+  }
+  return book;
+}
+
+describe("M3.5 #1: access is earned, never given", () => {
+  it("a fresh game offers zero channels", () => {
+    const brands = newBrandBook();
+    for (const name in CHANNELS) {
+      expect(channelUnlocked(CHANNELS[name], brands).unlocked).toBe(false);
+    }
+    const book = newChannelBook();
+    tickChannels(book, brands, 5, () => 0.5);
+    for (const name in CHANNELS) {
+      expect(book[name].offer).toBeNull();
+      expect(book[name].active).toBeNull();
+    }
+  });
+
+  it("burned brands open no doors — dead names are not credentials", () => {
+    const brands = provenBrand("Lull", LULL, "Wellness Crowd", 12);
+    expect(channelUnlocked(CHANNELS["Wellness Distributor"], brands).unlocked).toBe(true);
+    brands["Lull"].retired = true;
+    expect(channelUnlocked(CHANNELS["Wellness Distributor"], brands).unlocked).toBe(false);
+  });
+});
+
+describe("M3.5 #2: orders are formulation problems — the schema cannot name ingredients", () => {
+  it("every requirement in every channel is a quality/effect threshold", () => {
+    const kinds = new Set(["quality-min", "quality-max", "effect-min"]);
+    for (const name in CHANNELS) {
+      const def = CHANNELS[name];
+      for (const r of [...def.baseReqs, ...def.variantReqs] as Requirement[]) {
+        expect(kinds.has(r.kind)).toBe(true);
+        expect(ALL_INGREDIENTS.includes(String(r.key))).toBe(false);
+      }
+    }
+  });
+});
+
+describe("M3.5 #3: the Circle makes premium product a business (kills F10's −$148 batch)", () => {
+  it("a spec-passing Halo at minimum Circle size out-earns its full batch cook cost", () => {
+    const def = CHANNELS["Connoisseur Circle"];
+    const p = computeProduct(HALO, false, { site: SITES["Rented Workshop"], gear: { heat: 0, glass: 0 } })!;
+    expect(checkSpec(p, def.baseReqs).pass).toBe(true);
+    const batchCost = Math.round(p.unitCost * p.batchUnits);
+    const minOrderRevenue = def.sizeMin * def.payMult * 26; // flat contract on BASE_VALUE
+    expect(minOrderRevenue).toBeGreaterThan(batchCost);
+  });
+});
+
+describe("M3.5 #4: the Suite gains a structural customer", () => {
+  it("a max-trust Street Crew order exceeds the Workshop's stock cap but fits the Suite", () => {
+    expect(CHANNELS["Street Crew"].sizeMax).toBeGreaterThan(SITES["Rented Workshop"].stockCap);
+    expect(CHANNELS["Street Crew"].sizeMax).toBeLessThanOrEqual(SITES["Clean Suite"].stockCap);
+  });
+});
+
+describe("M3.5 #5: commitments are real — losses exceed gains", () => {
+  it("trust lost on a miss > trust gained per fulfillment", () => {
+    expect(TRUST_MISS).toBeGreaterThan(TRUST_FULFILL);
+  });
+
+  it("a missed deadline bleeds trust on the day tick", () => {
+    const brands = provenBrand("Grit", CHEAP_VOLUME, "Grinders", 12);
+    const book = newChannelBook();
+    tickChannels(book, brands, 2, () => 0.5);
+    expect(book["Street Crew"].offer).not.toBeNull();
+    acceptOrder(book, "Street Crew", 2);
+    const trustBefore = book["Street Crew"].trust;
+    tickChannels(book, brands, 99, () => 0.5); // way past due
+    expect(book["Street Crew"].active).toBeNull();
+    expect(book["Street Crew"].trust).toBeLessThanOrEqual(Math.max(0, trustBefore - TRUST_MISS));
+  });
+});
+
+describe("M3.5 #6: dirty delivery damages the retail brand", () => {
+  it("handing the Distributor failing product costs segment rep and trust", () => {
+    const brands = provenBrand("Lull", LULL, "Wellness Crowd", 12);
+    const book = newChannelBook();
+    tickChannels(book, brands, 2, () => 0.5);
+    acceptOrder(book, "Wellness Distributor", 2);
+    const repBefore = brands["Lull"].rep["Wellness Crowd"];
+    const junk = computeProduct(CHEAP_VOLUME, false)!; // fails sedative/purity spec
+    const res = fulfillOrder(book, "Wellness Distributor", junk, brands, "Lull", { rng: () => 0.99 })!;
+    expect(res.outcome).toBe("Rejected at the Door");
+    expect(res.unitsReturned).toBe(true);
+    expect(res.pay).toBe(0);
+    expect(brands["Lull"].rep["Wellness Crowd"]).toBeLessThan(repBefore);
+  });
+});
+
+describe("M3.5 #7: one handoff, unit-scaled tail risk", () => {
+  it("an ambushed handoff's evidence delta scales with order size", () => {
+    const def = CHANNELS["Street Crew"];
+    const mk = (units: number) => {
+      const brands = provenBrand("Grit", CHEAP_VOLUME, "Grinders", 12);
+      const book = newChannelBook();
+      book["Street Crew"].active = {
+        channel: "Street Crew", segment: "Grinders", units,
+        unitPrice: def.payMult * 26, deadlineDays: 4, dueDay: 10,
+        reqs: def.baseReqs,
+      };
+      const p = computeProduct(CHEAP_VOLUME, false)!;
+      return fulfillOrder(book, "Street Crew", p, brands, "Grit", { rng: () => 0.0 })!; // force ambush
+    };
+    const small = mk(80), big = mk(220);
+    expect(small.outcome).toBe("Handoff Ambushed");
+    expect(big.heatDelta.evidence).toBeGreaterThan(small.heatDelta.evidence);
+    expect(big.unitsLost).toBe(220); // the whole order goes into the evidence locker
+  });
+
+  it("the ambush evidence joins the signature file through applyDeal", () => {
+    const heat = newHeat();
+    const rep = applyDeal(heat, "Grinders", { street: 3, evidence: 8.8, identity: 1.6 },
+      { completed: false, signature: "spark-lane", trace: 21 });
+    expect(rep.evidence).toBeGreaterThan(0);
+    expect(heat.seizuresBySignature["spark-lane"]).toBe(1);
+  });
+});
+
+describe("M3.5 #8: channels are deep pools — fulfillment never floods retail", () => {
+  it("delivering an order leaves the segment's flood memory untouched", () => {
+    const market = newMarket();
+    const brands = provenBrand("Grit", CHEAP_VOLUME, "Grinders", 12);
+    const book = newChannelBook();
+    tickChannels(book, brands, 2, () => 0.5);
+    acceptOrder(book, "Street Crew", 2);
+    const p = computeProduct(CHEAP_VOLUME, false)!;
+    const before = floodPressure(market, "Grinders");
+    fulfillOrder(book, "Street Crew", p, brands, "Grit", { rng: () => 0.99 });
+    expect(floodPressure(market, "Grinders")).toBe(before); // market never even passed in
+  });
+});
+
+describe("M3.5 #9: the rolled batch is what signs the contract", () => {
+  it("variance can fail a spec the expected product passes — precision gear's job", () => {
+    const def = CHANNELS["Connoisseur Circle"];
+    const expected = computeProduct(HALO, false)!;
+    expect(checkSpec(expected, def.baseReqs).pass).toBe(true);
+    const badRoll = { ...expected, quality: { ...expected.quality, pur: 62 } }; // a wide-band roll
+    expect(checkSpec(badRoll, def.baseReqs).pass).toBe(false);
+  });
+});
+
+describe("M3.5 #10: the moderate-play contract survives channels", () => {
+  it("unlocking channels adds zero heat by itself", () => {
+    const heat = newHeat();
+    const brands = provenBrand("Grit", CHEAP_VOLUME, "Grinders", 12);
+    const book = newChannelBook();
+    for (let day = 1; day < 60; day++) tickChannels(book, brands, day, () => 0.5);
+    expect(caseTier(heat)).toBe(0);
+    expect(heat.evidence).toBe(0);
+    expect(heat.identity).toBe(0);
+  });
+});
+
+describe("M3.5 #11: the anti-monoculture gate (this slice's S6)", () => {
+  const cheap = computeProduct(CHEAP_VOLUME, false)!;
+
+  it("the Wellness Distributor rejects the dominant cheap-volume product", () => {
+    expect(checkSpec(cheap, CHANNELS["Wellness Distributor"].baseReqs).pass).toBe(false);
+  });
+
+  it("the Connoisseur Circle rejects it too", () => {
+    expect(checkSpec(cheap, CHANNELS["Connoisseur Circle"].baseReqs).pass).toBe(false);
+  });
+
+  it("the Street Crew accepts it — under the anti-garbage floor (redline 1)", () => {
+    expect(checkSpec(cheap, CHANNELS["Street Crew"].baseReqs).pass).toBe(true);
+    const garbage = { ...cheap, quality: { ...cheap.quality, tox: 80 } };
+    expect(checkSpec(garbage, CHANNELS["Street Crew"].baseReqs).pass).toBe(false);
+  });
+
+  it("and each premium channel has an honest supplier: known families pass their specs", () => {
+    expect(checkSpec(computeProduct(LULL, false)!, CHANNELS["Wellness Distributor"].baseReqs).pass).toBe(true);
+    expect(checkSpec(computeProduct(HALO, false)!, CHANNELS["Connoisseur Circle"].baseReqs).pass).toBe(true);
+  });
+});
+
+describe("M3.5: offers vary (the flat-price watch item)", () => {
+  it("consecutive rolls differ in quantity/deadline/extra requirement", () => {
+    const def = CHANNELS["Wellness Distributor"];
+    let seq = 0;
+    const rng = () => ((seq += 7) % 10) / 10;
+    const a = rollOrder(def, 50, rng);
+    const b = rollOrder(def, 50, rng);
+    expect(a.units !== b.units || a.deadlineDays !== b.deadlineDays ||
+      JSON.stringify(a.reqs) !== JSON.stringify(b.reqs)).toBe(true);
+    expect(a.reqs.length).toBe(def.baseReqs.length + 1); // identity + one variation
+  });
+});
