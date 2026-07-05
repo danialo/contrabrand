@@ -111,11 +111,18 @@ describe("Starting stakes (playtest: '$1,500 has nothing at stake up front')", (
     expect(STARTING_CASH).toBeLessThan(Math.round(halo.unitCost * halo.batchUnits));
   });
 
-  it("but stays safely above the pinned post-raid recovery floor", () => {
-    expect(STARTING_CASH).toBeGreaterThanOrEqual(2 * 250); // the floor proven viable below
-    const scrappy = computeProduct(SCRAPPY, false, { site: SQUAT })!;
-    // and a scrappy opening cook leaves most of the bankroll standing
-    expect(Math.round(scrappy.unitCost * scrappy.batchUnits)).toBeLessThan(STARTING_CASH / 4);
+  it("but stays at or above the pinned post-raid recovery floor", () => {
+    expect(STARTING_CASH).toBeGreaterThanOrEqual(250); // the floor proven viable below
+  });
+
+  it("anti-death is a MINIMAL batch, not a full one (design-lead: no cheap-full-cook rule)", () => {
+    // Sliders scale the batch, so production access degrades gracefully instead of
+    // cliffing: even near-broke, a small dirty cook is possible. Full batches enjoy
+    // no protection — being unable to afford one IS the intended pressure.
+    const minimal = recipe({ "Spark Base": 20 }, "Rushed", 50, 20, 0);
+    const p = computeProduct(minimal, false, { site: SQUAT })!;
+    expect(Math.round(p.unitCost * p.batchUnits)).toBeLessThanOrEqual(40);
+    expect(p.batchUnits).toBeGreaterThan(0);
   });
 });
 

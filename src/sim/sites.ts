@@ -43,12 +43,14 @@ export const SITES: Record<string, Site> = {
 export const DEFAULT_SITE = "Mom's Basement";
 
 /**
- * Starting bankroll (playtest, 2026-07-05: "$1,500 has nothing at stake up front").
- * Tuned so the opening is a DECISION: it cannot cover a full premium cook at the
- * Basement cap (~$750 — start scrappy, or cook a small premium batch), but sits 2×
- * above the pinned $250 post-raid recovery floor. Both bounds are invariant-pinned.
+ * Starting bankroll (playtest, 2026-07-05: "$1,500 has nothing at stake up front";
+ * second pass: $500 still covered a full mid-tier cook, ~$331). At $300 a decent
+ * full cook eats half the roll and mid recipes are gated outright — the opening is
+ * a real decision — while staying above the pinned $250 post-raid recovery floor.
+ * Anti-death guarantees a MINIMAL cook (sliders scale the batch down), never a full
+ * one: being unable to afford a full batch is the intended pressure.
  */
-export const STARTING_CASH = 500;
+export const STARTING_CASH = 300;
 
 export const siteDailyCost = (site: Site): number => site.rent;
 

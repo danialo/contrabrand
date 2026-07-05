@@ -1071,7 +1071,7 @@ var CONTRABRAND = (() => {
     }
   };
   var DEFAULT_SITE = "Mom's Basement";
-  var STARTING_CASH = 500;
+  var STARTING_CASH = 300;
   var siteDailyCost = (site) => site.rent;
   function overCapacity(site, stock, batchUnits) {
     return Math.max(0, stock + batchUnits - site.stockCap);
