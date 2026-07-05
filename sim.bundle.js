@@ -46,6 +46,7 @@ var CONTRABRAND = (() => {
     SIM: () => SIM,
     SITES: () => SITES,
     SLOT_LABELS: () => SLOT_LABELS,
+    STARTING_CASH: () => STARTING_CASH,
     TIER_NAMES: () => TIER_NAMES,
     applyDeal: () => applyDeal,
     applyPaperTrail: () => applyPaperTrail,
@@ -1070,6 +1071,7 @@ var CONTRABRAND = (() => {
     }
   };
   var DEFAULT_SITE = "Mom's Basement";
+  var STARTING_CASH = 500;
   var siteDailyCost = (site) => site.rent;
   function overCapacity(site, stock, batchUnits) {
     return Math.max(0, stock + batchUnits - site.stockCap);
@@ -1133,6 +1135,7 @@ var CONTRABRAND = (() => {
     dealTick,
     dayTick,
     DEFAULT_SITE,
+    STARTING_CASH,
     GEAR_SLOTS,
     SLOT_LABELS,
     siteDailyCost,
