@@ -6,6 +6,12 @@ and the first playable slice. Implementation comes after this is agreed.*
 > **Framing rule (binding):** M3 makes the existing production–market–risk loop more
 > *embodied*. It does not create a second management game beside it. Every physical
 > object must earn its place by changing a number the sim already runs on.
+>
+> **Guardrail (design lead sign-off, 2026-07-05):** equipment and space *amplify*
+> product-making decisions, never replace them. Better gear → consistency / yield /
+> precision. Better space → capacity / cleanliness / storage. Better operation → fixed
+> cost / visibility / raid loss. The thesis, physicalized:
+> **capability creates value; capability creates footprint.**
 
 ## Why now (from the vertical-slice debrief)
 
@@ -21,8 +27,8 @@ Each system attaches ONLY to variables that already exist:
 | System | May touch | Existing hook |
 |---|---|---|
 | Equipment | output variance (band), yield, process-event risk, trace | `computeProduct` band/yieldMult/trace |
-| Lab space | batch capacity, cleanliness ceiling, site visibility, raid losses, daily cost | batchUnits cap, cleanliness clamp, exposure baseline, `applyRaid`, dayTick cash burn |
-| Storage *(later)* | stock cap, what a raid seizes, stability decay | stock, `applyRaid`, quality.stab |
+| Lab space | batch capacity, **stock cap**, cleanliness ceiling, site visibility, raid losses, daily cost | batchUnits cap, stock, cleanliness clamp, exposure baseline, `applyRaid`, dayTick cash burn |
+| Storage *(later)* | dedicated stash sites (off-site stock a raid can't reach), stability decay | stock, `applyRaid`, quality.stab |
 | Staff *(later)* | throughput, Attended-without-you, identity risk, flipping | mode access, deals/day, identity pool |
 | Suppliers *(later)* | ingredient cost, availability, contamination, purchase exposure | unitCost, quality.pur, street heat |
 | Maintenance *(later)* | cleanliness drift, event risk | cleanliness, batch events |
