@@ -16,6 +16,13 @@ export const MODES: Record<ProcessMode, ModeSpec> = {
 
 export interface Product {
   effects: number[];
+  /**
+   * Deterministic blend magnitude, BEFORE process noise (playtest S6). This is the
+   * product's identity — what the recipe actually puts in the bag. Noise is variance,
+   * not identity: a zero-effect filler whose noise points a lucky way must not read
+   * as demand, so effect_fit gates on this, never on the rolled vector's size.
+   */
+  effectMag: number;
   quality: Record<QualityKey, number>;
   trace: number;
   yieldMult: number;
@@ -49,6 +56,7 @@ export function computeProduct(recipe: Recipe, noise: boolean): Product | null {
   if (!b) return null;
   const mode = MODES[recipe.mode];
   const effects = [...b.effects];
+  const effectMag = Math.hypot(...b.effects); // pre-noise: the recipe's identity (S6)
   const q = { ...b.quality };
 
   // Intensity: potency vs stability/toxicity
@@ -86,6 +94,7 @@ export function computeProduct(recipe: Recipe, noise: boolean): Product | null {
 
   return {
     effects,
+    effectMag,
     quality: q,
     trace: clamp(b.trace, 0, 100),
     yieldMult,

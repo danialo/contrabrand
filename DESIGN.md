@@ -1,13 +1,17 @@
 # CONTRABRAND — Design Doc (v0.9)
 
 > **STATUS: vertical slice + M2.5a + M2.5b done · next build is M3 (physical constraints).**
-> Thesis chain implemented under 103 invariants: *invent → identity → market fit → brand
+> Thesis chain implemented under 111 invariants: *invent → identity → market fit → brand
 > memory → exposure → investigation → drift → adaptation.* M2.5a killed the playtest
 > exploits (deals cost time, rep is volume-fair, glutted markets refuse); M2.5b made the
 > sim explain itself (case-file panel, price/exposure factor breakdowns, identity
 > attribution, market memory) and resolved **S5**: tier-4 threshold 80→70 — the raid is
 > reachable when hunted (harness reaches it day 22); the §4.7.5 warrant clock stays
 > banked until a playtest reads the raid as random. See `PLAYTEST-M2.md` for before/after.
+> **S6 resolved** (first external playtest, the pure-chalk career): effect_fit now gates
+> on the recipe's deterministic effect magnitude (`EFFECT_REF`, §2.4) — filler + lucky
+> noise can no longer read as product-market fit. S5's raid verdict came back "natural":
+> warrant clock stays banked, now with a human vote behind it.
 > **Resume with M3** — brief agreed in `M3-BRIEF.md`: physical constraints on the
 > existing engine, first slice Equipment + Space ("a better lab is a bigger target"),
 > never a parallel management game. Staff/storage/suppliers/fog are banked there.
@@ -270,6 +274,10 @@ modifiers**, each answering exactly *one* question. Never let one formula answer
 ```
 segment_fit(drug, seg) =
     effect_fit     // "does this feel like what they want?"  cosine(drug.effects, seg.preferred_effects)
+                   //   × magnitude gate (S6): clamp(|recipe effects| / EFFECT_REF, 0, 1) —
+                   //   direction without magnitude is pretending noise is demand. The gate
+                   //   keys on the recipe's DETERMINISTIC magnitude, never the rolled batch:
+                   //   identity is the recipe; process noise is variance, not identity.
   · quality_fit    // "does it meet their standards?"        Σ seg.quality_weights · drug.quality
   · risk_fit       // "do they tolerate the danger?"         soft cliff on toxicity (below)
   · price_fit      // "can/will they pay?"                   f(unit_price, seg.elasticity)

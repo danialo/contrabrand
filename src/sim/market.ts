@@ -6,6 +6,16 @@ import type { Product } from "./process";
 
 export const BASE_VALUE = 26; // street base price anchor
 
+/**
+ * Effect-magnitude reference for the fit gate (playtest S6, the pure-chalk career):
+ * direction without magnitude is pretending noise is demand. Below this blend
+ * magnitude, effect_fit scales down linearly — a product must meaningfully CONTAIN
+ * the thing a segment likes before pointing at it counts. Conservative on purpose:
+ * honest recipes sit ~24–40, so they gate at 1; weak-but-real blends are reduced,
+ * not killed; true filler (magnitude 0) can never fit anyone, however lucky the roll.
+ */
+export const EFFECT_REF = 20;
+
 /** What a segment has recently been flooded WITH — profiles, not a single number. */
 export interface FloodEntry { effects: number[]; weight: number }
 
@@ -27,6 +37,8 @@ export interface PriceParts {
 
 export interface SegmentEval {
   effectFit: number;
+  /** the S6 magnitude gate inside effectFit: |recipe effects| / EFFECT_REF, capped at 1 */
+  effectStrength: number;
   qualityFit: number;
   riskFit: number;
   novelty: number;
@@ -89,8 +101,13 @@ export function evalSegment(product: Product, segName: string, market: Market, b
   const brandFit = 1 + seg.loyalty * (brandRep / 100) * 0.5;      // price premium ≤ +50%
   const brandPull = 1 + seg.loyalty * (brandRep / 100) * 0.3;     // repeat-buyer demand ≤ +30%
 
-  // "does this feel like what they want?"
-  const effectFit = Math.max(0, cosine(product.effects, pref));
+  // "does this feel like what they want?" — in two parts (S6): direction alone is not
+  // fit. Cosine asks "does it point the right way?"; the magnitude gate asks "does it
+  // meaningfully contain the thing they like?". Gate keys on the recipe's deterministic
+  // magnitude so process noise can't manufacture demand out of filler.
+  const effectStrength = clamp(product.effectMag / EFFECT_REF, 0, 1);
+  const effectFit = Math.max(0, cosine(product.effects, pref)) * effectStrength;
+  if (effectStrength < 0.35) warnings.push("practically inert — there's nothing in this to want");
 
   // "does it meet their standards?"
   let qualityFit = 0;
@@ -138,7 +155,7 @@ export function evalSegment(product: Product, segName: string, market: Market, b
   const margin = price > 0 ? (price - product.unitCost) / price : 0;
 
   return {
-    effectFit, qualityFit, riskFit, novelty, purityOk, priceParts,
+    effectFit, effectStrength, qualityFit, riskFit, novelty, purityOk, priceParts,
     price: Math.round(price * 100) / 100,
     estUnits,
     marginPct: Math.round(margin * 100),

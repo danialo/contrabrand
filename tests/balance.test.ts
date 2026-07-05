@@ -108,7 +108,7 @@ describe("A3: cheap-and-dirty vs clean-and-premium both win, for different peopl
 describe("A3: toxicity soft cliff (risk_fit is a sigmoid, not a slope)", () => {
   // Synthetic product pinned at toxicity 45 — the doc's canonical example (§2.4).
   const tox45: Product = {
-    effects: [50, 25, 0, 0],
+    effects: [50, 25, 0, 0], effectMag: Math.hypot(50, 25, 0, 0),
     quality: { pot: 60, pur: 70, smooth: 50, stab: 50, addict: 30, tox: 45 },
     trace: 30, yieldMult: 1, batchUnits: 60, unitCost: 5, band: 0, cutFlag: false,
   };
