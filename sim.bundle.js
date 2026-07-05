@@ -32,6 +32,7 @@ var CONTRABRAND = (() => {
     DRIFT_FAMILY: () => DRIFT_FAMILY,
     DRIFT_SAME: () => DRIFT_SAME,
     EFFECT_AXES: () => EFFECT_AXES,
+    EFFECT_REF: () => EFFECT_REF,
     INGREDIENTS: () => INGREDIENTS,
     LOCATIONS: () => LOCATIONS,
     MODES: () => MODES,
@@ -310,6 +311,7 @@ var CONTRABRAND = (() => {
     if (!b) return null;
     const mode = MODES[recipe.mode];
     const effects = [...b.effects];
+    const effectMag = Math.hypot(...b.effects);
     const q = { ...b.quality };
     const d = (recipe.intensity - 50) / 50;
     q.pot += 18 * d;
@@ -337,6 +339,7 @@ var CONTRABRAND = (() => {
     const unitCost = b.ingCost / yieldMult * mode.costMult + Math.max(c, 0) * 2.2 + (recipe.mode === "Attended" ? 1.5 : 0);
     return {
       effects,
+      effectMag,
       quality: q,
       trace: clamp(b.trace, 0, 100),
       yieldMult,
@@ -351,6 +354,7 @@ var CONTRABRAND = (() => {
 
   // src/sim/market.ts
   var BASE_VALUE = 26;
+  var EFFECT_REF = 20;
   var clamp2 = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
   function cosine2(a, b) {
     let dot = 0, ma = 0, mb = 0;
@@ -389,7 +393,9 @@ var CONTRABRAND = (() => {
     const warnings = [];
     const brandFit = 1 + seg.loyalty * (brandRep2 / 100) * 0.5;
     const brandPull = 1 + seg.loyalty * (brandRep2 / 100) * 0.3;
-    const effectFit = Math.max(0, cosine2(product.effects, pref));
+    const effectStrength = clamp2(product.effectMag / EFFECT_REF, 0, 1);
+    const effectFit = Math.max(0, cosine2(product.effects, pref)) * effectStrength;
+    if (effectStrength < 0.35) warnings.push("practically inert \u2014 there's nothing in this to want");
     let qualityFit = 0;
     for (const k in seg.weights) {
       qualityFit += (seg.weights[k] ?? 0) * (q[k] / 100);
@@ -418,6 +424,7 @@ var CONTRABRAND = (() => {
     const margin = price > 0 ? (price - product.unitCost) / price : 0;
     return {
       effectFit,
+      effectStrength,
       qualityFit,
       riskFit,
       novelty,
