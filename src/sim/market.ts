@@ -23,6 +23,8 @@ export interface Market {
   preferred: Record<string, number[]>;
   /** per-segment memory of recent supply; novelty is computed against it per-product */
   flooded: Record<string, FloodEntry[]>;
+  /** days since the street's tastes last moved — feeds the trend hazard ramp */
+  daysSinceShift: number;
 }
 
 /** Multiplicative factors whose product IS the price (playtest L4: "why $24?"). */
@@ -68,7 +70,7 @@ export function newMarket(): Market {
     preferred[s] = [...SEGMENTS[s].preferred];
     flooded[s] = [];
   }
-  return { preferred, flooded };
+  return { preferred, flooded, daysSinceShift: 0 };
 }
 
 /**
@@ -190,11 +192,35 @@ export function tickMarket(market: Market): void {
   }
 }
 
-/** The street's tastes shift; the glut clears with them. */
-export function shiftTrend(market: Market): void {
+/** The street's tastes shift; the glut clears with them. rng injectable for tests. */
+export function shiftTrend(market: Market, rng: () => number = Math.random): void {
   for (const s in market.preferred) {
     market.preferred[s] = market.preferred[s].map(v =>
-      clamp(v + (Math.random() * 30 - 15), -100, 100));
+      clamp(v + (rng() * 30 - 15), -100, 100));
   }
   for (const s in market.flooded) market.flooded[s] = [];
+  market.daysSinceShift = 0;
+}
+
+// Trend hazard (design-lead call, 2026-07-05): tastes drift on the WORLD's schedule,
+// not a free button. A ratcheting hazard — quiet grace, then the odds climb daily
+// until it fires, then reset. Predictable like seasons, unschedulable like weather.
+// Punishes over-specialization the same way everything else in the game does.
+export const TREND_GRACE = 8;    // quiet days after a shift
+export const TREND_RAMP = 0.03;  // +3% fire chance per day past the grace
+export const TREND_CAP = 0.4;    // never a coin flip you can't reason about
+
+/**
+ * One rolled day of trend pressure. Career layer calls this on every day tick
+ * (harnesses that don't call it keep their deterministic legacy behavior).
+ * Returns true when the street's tastes actually moved.
+ */
+export function trendTick(market: Market, rng: () => number = Math.random): boolean {
+  market.daysSinceShift++;
+  const p = clamp((market.daysSinceShift - TREND_GRACE) * TREND_RAMP, 0, TREND_CAP);
+  if (p > 0 && rng() < p) {
+    shiftTrend(market, rng);
+    return true;
+  }
+  return false;
 }

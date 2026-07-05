@@ -4,8 +4,8 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  SEGMENTS, archetypeRead, computeProduct, evalSegment, newMarket, noveltyFor,
-  recordSale, shiftTrend, tickMarket, generateName, slangLine,
+  SEGMENTS, TREND_GRACE, archetypeRead, computeProduct, evalSegment, newMarket, noveltyFor,
+  recordSale, shiftTrend, tickMarket, trendTick, floodPressure, generateName, slangLine,
   type Product, type Recipe,
 } from "../src/sim";
 
@@ -277,5 +277,42 @@ describe("naming (§2.6)", () => {
     expect(slangLine("Glass Rush", "Grinders", 1)).toBeNull();
     expect(slangLine("Glass Rush", "Grinders", 3)).toContain("Rush");
     expect(slangLine("Glass Rush", "Grinders", 6)).toContain("Police");
+  });
+});
+
+describe("Trend hazard (tastes drift on the world's schedule, not a free button)", () => {
+  it("never fires during the grace period, even on a hot roll", () => {
+    const m = newMarket();
+    for (let day = 0; day < TREND_GRACE; day++) {
+      expect(trendTick(m, () => 0)).toBe(false); // rng 0 = maximally unlucky player
+    }
+  });
+
+  it("the hazard ramps after grace and a shift resets it", () => {
+    const m = newMarket();
+    // fires the first day the ramp clears a 5% bar: grace + 2 days at 3%/day
+    let fired = 0;
+    for (let day = 0; day < 40 && !fired; day++) {
+      if (trendTick(m, () => 0.05)) fired = day + 1;
+    }
+    expect(fired).toBe(TREND_GRACE + 2);
+    expect(m.daysSinceShift).toBe(0); // the shift resets the clock
+  });
+
+  it("a shift moves tastes AND clears every glut — the world moves on", () => {
+    const m = newMarket();
+    recordSale(m, "Grinders", 80, [50, 20, 0, -10]);
+    expect(floodPressure(m, "Grinders")).toBeGreaterThan(0);
+    const before = [...m.preferred["Grinders"]];
+    shiftTrend(m, () => 0.9); // deterministic drift
+    expect(floodPressure(m, "Grinders")).toBe(0);
+    expect(m.preferred["Grinders"]).not.toEqual(before);
+  });
+
+  it("legacy tickMarket alone never shifts tastes — harnesses stay deterministic", () => {
+    const m = newMarket();
+    const before = [...m.preferred["Connoisseurs"]];
+    for (let i = 0; i < 100; i++) tickMarket(m);
+    expect(m.preferred["Connoisseurs"]).toEqual(before);
   });
 });

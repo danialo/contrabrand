@@ -83,6 +83,10 @@
 
   function channelNews() {
     const news = SIM.tickChannels(state.channels, state.brands, state.clock.day);
+    // the trend hazard rolls on the same world clock — tastes drift on their own schedule
+    if (SIM.trendTick(state.market)) {
+      news.push("🌀 The street's tastes shifted — old gluts forgotten, old fits gone stale. Re-read your markets.");
+    }
     return news.length ? " " + news.join(" ") : "";
   }
 
@@ -874,12 +878,6 @@
     announceTier();
     refresh(true);
   }
-
-  $("shiftTrend").addEventListener("click", () => {
-    SIM.shiftTrend(state.market);
-    $("flavor").textContent = "The street's tastes shifted. Saturation reset.";
-    refresh(true);
-  });
 
   // ---------- notebook ----------
   $("logBatch").addEventListener("click", () => {
