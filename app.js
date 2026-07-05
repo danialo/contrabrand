@@ -46,9 +46,22 @@
     return row;
   }
 
+  // Ingredient dossiers (playtest legibility: "what does this BUY?"). Potency is the
+  // only universal price stat; everything else is conditional value — say so up front.
+  const ING_HINTS = {
+    "Spark Base": "Cheap, potent stimulant. Raises price everywhere; dirty and addictive. The anonymous commodity — lowest trace in the game.",
+    "Velvet Binder": "The key to premium: buys purity floors and smoothness, calms toxicity. Dilutes potency — it's admission, not markup.",
+    "Glass Bloom": "Expensive euphoric potency. Raises price everywhere — and trace: the most identifiable ingredient you can touch.",
+    "Grave Salt": "The sedative base — The Numb and Wellness demand are built on it. Cheap, with a toxic shadow.",
+    "Neon Spores": "The psychedelic axis — Psychonauts pay well for it. The only ingredient that LOWERS addictiveness.",
+    "Chalk Dust": "Filler. Stretches units, dilutes what the product even is. Nobody pays for nothing (yet).",
+  };
   const ingBox = $("ingredients");
-  for (const ing in DATA.ingredients)
-    ingBox.append(slider(ing, state.amounts[ing], 0, 100, v => (state.amounts[ing] = v)));
+  for (const ing in DATA.ingredients) {
+    const row = slider(ing, state.amounts[ing], 0, 100, v => (state.amounts[ing] = v));
+    row.title = ING_HINTS[ing] ?? "";
+    ingBox.append(row);
+  }
 
   const modesBox = $("modes");
   for (const m of ["Rushed", "Standard", "Attended"]) {
@@ -228,14 +241,17 @@
   function renderSegments(product) {
     const box = $("segments");
     box.innerHTML = "";
-    if (!product) return;
+    if (!product) { $("bestMarket").textContent = ""; return; }
     const curBrand = $("brandName").value || state.genName || "";
     const drift = driftInfo();
     const repMult = drift ? drift.mult : 1;
+    // "which of these five cards matters?" — answer it once, at the product (L-class)
+    let best = null;
     for (const segName in DATA.segments) {
       const rawRep = SIM.brandRep(state.brands, curBrand, segName);
       const rep = rawRep * repMult;
       const r = SIM.evalSegment(product, segName, state.market, rep);
+      if (r.purityOk && r.estUnits > 0 && (!best || r.revenue > best.r.revenue)) best = { segName, r };
       const div = document.createElement("div");
       div.className = "seg";
       const fits = `effect ${(r.effectFit * 100).toFixed(0)}% · quality ${(r.qualityFit * 100).toFixed(0)}% · ` +
@@ -302,6 +318,10 @@
       if (chDef) div.append(renderChannelBlock(chDef, product));
       box.append(div);
     }
+    $("bestMarket").innerHTML = best
+      ? `Best market right now: <b>${best.segName}</b> — $${best.r.price.toFixed(2)}/u · ` +
+        `margin ${best.r.marginPct}% · ~${best.r.estUnits}u/deal`
+      : `<span class="warn">No market will touch this product right now.</span>`;
   }
 
   // ---------- M3.5: channels + standing orders (on the segment cards, no new panel)
