@@ -212,6 +212,32 @@ describe("M3.5 #11: the anti-monoculture gate (this slice's S6)", () => {
   });
 });
 
+describe("M3.5: standards scale with trust (design-lead call)", () => {
+  it("Street Crew's pot floor rises and tox roof drops as the relationship deepens", () => {
+    const def = CHANNELS["Street Crew"];
+    const at = (trust: number) => {
+      const reqs = rollOrder(def, trust, () => 0.5).reqs;
+      const pot = reqs.find(r => r.key === "pot" && r.kind === "quality-min")!;
+      const tox = reqs.find(r => r.key === "tox" && r.kind === "quality-max")!;
+      return { pot: pot.value, tox: tox.value };
+    };
+    const green = at(0), vet = at(100);
+    expect(green.pot).toBe(35);
+    expect(green.tox).toBe(75);
+    expect(vet.pot).toBe(50);
+    expect(vet.tox).toBe(55);
+    const mid = at(50);
+    expect(mid.pot).toBeGreaterThan(green.pot);
+    expect(mid.pot).toBeLessThan(vet.pot);
+  });
+
+  it("unlock still judges by ENTRY standards — trust 0 thresholds", () => {
+    // channelUnlocked checks baseReqs raw values: the door uses the green-customer bar.
+    const cheap = computeProduct(CHEAP_VOLUME, false)!;
+    expect(checkSpec(cheap, CHANNELS["Street Crew"].baseReqs).pass).toBe(true);
+  });
+});
+
 describe("M3.5: offers vary (the flat-price watch item)", () => {
   it("consecutive rolls differ in quantity/deadline/extra requirement", () => {
     const def = CHANNELS["Wellness Distributor"];

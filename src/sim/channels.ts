@@ -17,6 +17,11 @@ import type { HeatDelta } from "./exposure";
 export type ReqKind = "quality-min" | "quality-max" | "effect-min";
 export interface Requirement { kind: ReqKind; key: QualityKey | number; value: number }
 
+/** Channel-side requirement: thresholds may TIGHTEN with trust (design-lead call —
+ *  a crew that moves your weight regularly starts demanding product worth their
+ *  name). `atMaxTrust` is the threshold at trust 100; orders lerp between. */
+export interface ChannelReq extends Requirement { atMaxTrust?: number }
+
 const QLABEL: Record<string, string> = {
   pot: "potency", pur: "purity", smooth: "smoothness",
   stab: "stability", addict: "addictiveness", tox: "toxicity",
@@ -55,8 +60,8 @@ export interface ChannelDef {
   sizeMin: number; sizeMax: number;      // order units at trust 0 → 100
   deadlineMin: number; deadlineMax: number;
   offerEveryDays: number;
-  baseReqs: Requirement[];               // the channel's identity — every order
-  variantReqs: Requirement[];            // watch item: one extra per offer, varies
+  baseReqs: ChannelReq[];                // the channel's identity — every order
+  variantReqs: ChannelReq[];             // watch item: one extra per offer, varies
   risk: { visibility: number; streetMult: number; identityMult: number; evidenceMult: number };
   /** rep damage in the segment when you try to hand over product that fails spec */
   dirtyRepDamage: number;
@@ -69,9 +74,11 @@ export const CHANNELS: Record<string, ChannelDef> = {
     payMult: 0.85, unlockRep: 15, unlockFame: 0, needsFamily: false,
     sizeMin: 80, sizeMax: 220, deadlineMin: 3, deadlineMax: 5, offerEveryDays: 4,
     // Redline 1: junk welcome, garbage isn't — a channel, not a disposal chute.
+    // Standards scale with the relationship: the crew that moves your weight starts
+    // demanding product worth their name (pot floor rises, tox roof drops).
     baseReqs: [
-      { kind: "quality-min", key: "pot", value: 35 },
-      { kind: "quality-max", key: "tox", value: 75 },
+      { kind: "quality-min", key: "pot", value: 35, atMaxTrust: 50 },
+      { kind: "quality-max", key: "tox", value: 75, atMaxTrust: 55 },
     ],
     variantReqs: [
       { kind: "quality-min", key: "stab", value: 25 },
@@ -189,18 +196,24 @@ export function channelUnlocked(def: ChannelDef, brands: BrandBook): UnlockStatu
 }
 
 /** Watch item: recurring channel identity, never identical contracts — quantity,
- *  deadline, and one extra requirement vary per roll. rng injectable. */
+ *  deadline, and one extra requirement vary per roll; thresholds tighten with trust
+ *  (bigger orders come with higher standards). rng injectable. */
 export function rollOrder(def: ChannelDef, trust: number, rng: () => number = Math.random): Order {
-  const size = def.sizeMin + (def.sizeMax - def.sizeMin) * clamp(trust / 100, 0, 1);
+  const t = clamp(trust / 100, 0, 1);
+  const size = def.sizeMin + (def.sizeMax - def.sizeMin) * t;
   const units = Math.max(5, Math.round(size * (0.85 + 0.3 * rng())));
   const deadlineDays = def.deadlineMin +
     Math.floor(rng() * (def.deadlineMax - def.deadlineMin + 1));
+  const resolve = (r: ChannelReq): Requirement => ({
+    kind: r.kind, key: r.key,
+    value: r.atMaxTrust === undefined ? r.value : Math.round(r.value + (r.atMaxTrust - r.value) * t),
+  });
   const extra = def.variantReqs[Math.floor(rng() * def.variantReqs.length)];
   return {
     channel: def.name, segment: def.segment, units,
     unitPrice: Math.round(def.payMult * BASE_VALUE * 100) / 100,
     deadlineDays, dueDay: null,
-    reqs: [...def.baseReqs, extra],
+    reqs: [...def.baseReqs.map(resolve), resolve(extra)],
   };
 }
 
