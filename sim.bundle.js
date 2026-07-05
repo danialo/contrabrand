@@ -1131,9 +1131,11 @@ var CONTRABRAND = (() => {
       deadlineMax: 5,
       offerEveryDays: 4,
       // Redline 1: junk welcome, garbage isn't — a channel, not a disposal chute.
+      // Standards scale with the relationship: the crew that moves your weight starts
+      // demanding product worth their name (pot floor rises, tox roof drops).
       baseReqs: [
-        { kind: "quality-min", key: "pot", value: 35 },
-        { kind: "quality-max", key: "tox", value: 75 }
+        { kind: "quality-min", key: "pot", value: 35, atMaxTrust: 50 },
+        { kind: "quality-max", key: "tox", value: 75, atMaxTrust: 55 }
       ],
       variantReqs: [
         { kind: "quality-min", key: "stab", value: 25 },
@@ -1238,9 +1240,15 @@ var CONTRABRAND = (() => {
     };
   }
   function rollOrder(def, trust, rng = Math.random) {
-    const size = def.sizeMin + (def.sizeMax - def.sizeMin) * clamp5(trust / 100, 0, 1);
+    const t = clamp5(trust / 100, 0, 1);
+    const size = def.sizeMin + (def.sizeMax - def.sizeMin) * t;
     const units = Math.max(5, Math.round(size * (0.85 + 0.3 * rng())));
     const deadlineDays = def.deadlineMin + Math.floor(rng() * (def.deadlineMax - def.deadlineMin + 1));
+    const resolve = (r) => ({
+      kind: r.kind,
+      key: r.key,
+      value: r.atMaxTrust === void 0 ? r.value : Math.round(r.value + (r.atMaxTrust - r.value) * t)
+    });
     const extra = def.variantReqs[Math.floor(rng() * def.variantReqs.length)];
     return {
       channel: def.name,
@@ -1249,7 +1257,7 @@ var CONTRABRAND = (() => {
       unitPrice: Math.round(def.payMult * BASE_VALUE * 100) / 100,
       deadlineDays,
       dueDay: null,
-      reqs: [...def.baseReqs, extra]
+      reqs: [...def.baseReqs.map(resolve), resolve(extra)]
     };
   }
   function tickChannels(book, brands, day, rng = Math.random) {
