@@ -18,7 +18,10 @@ export const TIER_NAMES = [
   "Unnoticed", "Pattern noticed", "Active investigation", "Case building", "Warrant",
 ] as const;
 
-const TIER_THRESHOLDS = [10, 25, 50, 80]; // case_strength → tier 1..4
+// Tier-4 was 80 — playtest S5: deliberate overreach peaked at case 69, so the raid
+// was unfindable. 70 keeps "earned, never ambient" but puts the hammer in reach.
+// (The §4.7.5 warrant clock stays banked until a playtest reads the raid as random.)
+const TIER_THRESHOLDS = [10, 25, 50, 70]; // case_strength → tier 1..4
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
@@ -53,37 +56,64 @@ export function signatureKey(recipe: Recipe): string {
     .join("|") + `|${recipe.mode}`;
 }
 
+/** What one deal actually did to the pools — every source attributed (playtest L1). */
+export interface DealHeatReport {
+  street: number;           // Δ street heat in this segment
+  evidence: number;         // Δ evidence, linkage bonus included
+  identityFromEvent: number; // Δ identity from the deal outcome itself
+  identityFromFame: number;  // Δ identity from the fame pattern tax (was silent)
+  linkedPrior: number;       // seizures already on this signature before this one
+  linkRate: number;          // per-prior-seizure compounding rate, 0..1
+}
+
 /**
  * Consume one deal's consequences (§4.7.3):
  * - street heat grows with deal COUNT (every completed handoff is a sighting)
  *   plus outcome deltas — the small-drip tax.
  * - evidence compounds when seizures share a signature (§4.7.2).
  * - identity grows from identified events, plus a fame pattern tax.
+ * Returns a per-source report so the UI can attribute every point (playtest L1:
+ * identity creeping with no visible cause reads as a bug).
  */
 export function applyDeal(
   heat: HeatState,
   segName: string,
   delta: HeatDelta,
   opts: { completed: boolean; signature: string; fame?: number; trace?: number; linkScale?: number },
-): void {
+): DealHeatReport {
   const { completed, signature, fame = 0, trace = 50, linkScale = 1 } = opts;
 
+  const streetBefore = heat.street[segName] ?? 0;
   heat.street[segName] = clamp(
-    (heat.street[segName] ?? 0) + (completed ? 0.5 : 0) + delta.street * 3, 0, 100);
+    streetBefore + (completed ? 0.5 : 0) + delta.street * 3, 0, 100);
 
+  let evidenceGain = 0, linkedPrior = 0, linkRate = 0;
   if (delta.evidence > 0) {
     // Linking strength scales with the product's traceability: a distinctive product's
     // seizures provably connect; generic street product barely does. (§2.1's shadow.)
     // linkScale < 1 = a family VARIANT (§2.5 drift): linked to the file, but weaker —
     // "consistent with the same source" beats "identical product" in court.
-    const linkRate = (0.2 + 0.6 * (trace / 100)) * linkScale;
-    const linked = heat.seizuresBySignature[signature] ?? 0;
-    heat.evidence = clamp(heat.evidence + delta.evidence * 4 * (1 + linkRate * linked), 0, 100);
-    heat.seizuresBySignature[signature] = linked + 1;
+    linkRate = (0.2 + 0.6 * (trace / 100)) * linkScale;
+    linkedPrior = heat.seizuresBySignature[signature] ?? 0;
+    const evBefore = heat.evidence;
+    heat.evidence = clamp(heat.evidence + delta.evidence * 4 * (1 + linkRate * linkedPrior), 0, 100);
+    evidenceGain = heat.evidence - evBefore;
+    heat.seizuresBySignature[signature] = linkedPrior + 1;
   }
 
-  heat.identity = clamp(
-    heat.identity + delta.identity * 5 + (completed && fame >= 8 ? 1 / 3 : 0), 0, 100);
+  const fameTax = completed && fame >= 8 ? 1 / 3 : 0;
+  const idBefore = heat.identity;
+  heat.identity = clamp(heat.identity + delta.identity * 5 + fameTax, 0, 100);
+  const idGain = heat.identity - idBefore;
+
+  return {
+    street: heat.street[segName] - streetBefore,
+    evidence: evidenceGain,
+    identityFromEvent: Math.max(0, idGain - fameTax),
+    identityFromFame: Math.min(fameTax, idGain),
+    linkedPrior,
+    linkRate,
+  };
 }
 
 /**

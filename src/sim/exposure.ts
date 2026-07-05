@@ -77,8 +77,22 @@ export interface HeatDelta { street: number; evidence: number; identity: number 
 
 export interface DealChoice { location: string; buyer: string; size: string }
 
+/** Additive terms behind the headline score (playtest L5: "why 63?").
+ *  exposure = clamp((venue + buyer + product + fame + heat − skill − trust) × sizeMult). */
+export interface ExposureParts {
+  venue: number;    // the location's own visibility
+  buyer: number;    // who you're handing to
+  product: number;  // conspicuousness minus fame: trace, cut, toxicity
+  fame: number;     // asked for by name = noticed (L3 — fame finally visible)
+  heat: number;     // district heat modifier from the investigation
+  skill: number;    // subtracted — your tradecraft
+  trust: number;    // subtracted — the relationship's cover
+  sizeMult: number; // deal-size multiplier on the whole sum
+}
+
 export interface DealRisks {
   exposure: number;   // headline 0..100 score
+  parts: ExposureParts;
   pInterrupt: number; // §4.6: the three DISTINCT consequences
   pIdentify: number;
   pEvidence: number;
@@ -104,8 +118,13 @@ export function dealRisks(product: Product, choice: DealChoice, fame = 0, skill 
   const size = DEAL_SIZES[choice.size];
   const conspic = conspicuousness(product, fame);
 
+  const parts: ExposureParts = {
+    venue: loc.visibility, buyer: buyer.risk, product: conspic - fame, fame,
+    heat: heatMod, skill, trust: buyer.trust, sizeMult: size.exposureMult,
+  };
   const exposure = clamp(
-    (loc.visibility + buyer.risk + conspic + heatMod - skill - buyer.trust) * size.exposureMult,
+    (parts.venue + parts.buyer + parts.product + parts.fame + parts.heat
+      - parts.skill - parts.trust) * parts.sizeMult,
     0, 100);
 
   // Three channels, per the doc: a cop seeing "something weird" ≠ knowing it was you
@@ -116,6 +135,7 @@ export function dealRisks(product: Product, choice: DealChoice, fame = 0, skill 
 
   return {
     exposure,
+    parts,
     conspicuousness: Math.round(conspic * 10) / 10,
     pInterrupt: Math.min(0.75, interruptScore / 280),
     pIdentify: Math.min(0.6, Math.max(0, identifyScore) / 400),

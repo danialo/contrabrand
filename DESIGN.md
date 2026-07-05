@@ -1,14 +1,16 @@
 # CONTRABRAND — Design Doc (v0.9)
 
-> **STATUS (pickup point): vertical slice + M2.5a done · next build is M2.5b.**
-> Thesis chain implemented under 94 invariants: *invent → identity → market fit → brand
+> **STATUS: vertical slice + M2.5a + M2.5b done · next build is M3 (physical constraints).**
+> Thesis chain implemented under 103 invariants: *invent → identity → market fit → brand
 > memory → exposure → investigation → drift → adaptation.* M2.5a killed the playtest
-> exploits (deals cost time, rep is volume-fair, glutted markets refuse — see
-> `PLAYTEST-M2.md` for before/after).
-> **Resume with M2.5b — clarity panels** (scope in §7 + `PLAYTEST-M2.md` L-findings):
-> family/case-file panel first, price & exposure breakdowns, identity attribution, market
-> memory, plus the **S5 decision** — tier 4 is unreachable in practice; adopt the §4.7.5
-> warrant clock or lower the threshold (~70). Then M3 under its framing rule.
+> exploits (deals cost time, rep is volume-fair, glutted markets refuse); M2.5b made the
+> sim explain itself (case-file panel, price/exposure factor breakdowns, identity
+> attribution, market memory) and resolved **S5**: tier-4 threshold 80→70 — the raid is
+> reachable when hunted (harness reaches it day 22); the §4.7.5 warrant clock stays
+> banked until a playtest reads the raid as random. See `PLAYTEST-M2.md` for before/after.
+> **Resume with M3** under its framing rule (§7): physical constraints on the existing
+> engine — equipment→variance, cleanliness→purity, staff→attention, site→exposure —
+> never a parallel management game.
 > Re-run `npx tsx scripts/halo-arc.ts` after any sim change; `npm test` guards the rest.
 
 *Working title. A production-first drug-manufacturing simulation.*
@@ -854,6 +856,12 @@ continues, poorer and warier.
 > escalating **warrant clock** — cook 1: 20%, cook 2: 35%, cook 3: 50%, cook 4+: 70%;
 > Lay Low nudges the clock back slightly (never the case). More "pushing my luck"
 > texture, same ceiling.
+>
+> **S5 resolution (M2.5b):** the tier-4 threshold dropped 80→70. Playtest evidence:
+> deliberate overreach peaked at case ~62–69, so the hammer was unfindable even when
+> hunted. At 70 the harness reaches the warrant (and eats the raid) two reckless deals
+> past the old peak — earned, never ambient (moderate play still caps at tier ≤1,
+> invariant-pinned). The warrant clock above stays banked per its own rule.
 
 ### §4.7.6 Pressure-release valves (anti-doom-spiral)
 

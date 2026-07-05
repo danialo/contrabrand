@@ -126,7 +126,7 @@ log(`  ${status()}`);
 
 log("\n== STEP 6: Burn or ride? (what the player can see for this decision) ==");
 log(`  visible: rep C=${brandRep(book, brand, "Connoisseurs")} G=${brandRep(book, brand, "Grinders")} D=${brandRep(book, brand, "The Desperate")} · tier ${caseTier(heat)}`);
-log(`  INVISIBLE in UI: fame ${brandFame(book, brand)} (feeds conspicuousness) · linked seizures ${Object.values(heat.seizuresBySignature).reduce((a, b) => a + b, 0)} · which signature the file points at`);
+log(`  now in the case-file panel (M2.5b): fame ${brandFame(book, brand)} · linked seizures ${Object.values(heat.seizuresBySignature).reduce((a, b) => a + b, 0)} · target signature marked "← your brand family"`);
 log("  → riding it.");
 
 log("\n== STEP 7: Overreach → identified → tier climbs → raid ==");
@@ -139,6 +139,14 @@ for (let i = 0; i < 4; i++) {
 for (let i = 0; i < 3; i++) {
   sell("The Desperate", "Street Corner", "Desperate Stranger", "Bulk", seq([0.99, 0.0, 0.99, 0.0]));
   if (stock < 10) cook();
+}
+// S5: a player HUNTING the hammer keeps pushing — the arc must not stop one deal
+// short of the warrant. Cap prevents an infinite loop if the tuning regresses.
+let pushes = 0;
+while (caseTier(heat) < 4 && pushes++ < 12) {
+  const s = sell("Connoisseurs", "Private Loft", "Desperate Stranger", "Bulk", seq([0.99, 0.99, 0.0]));
+  if (s) log(`  still pushing: ${s.res.outcome} · identity ${heat.identity.toFixed(0)} · case ${caseStrength(heat).toFixed(0)} tier ${caseTier(heat)}`);
+  if (stock < 15) cook();
 }
 log(`  ${status()}`);
 while (caseTier(heat) === 4) { if (!cook(0.3)) break; } // cook until the knock

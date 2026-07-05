@@ -110,7 +110,8 @@
     const drift = driftInfo();
     const repMult = drift ? drift.mult : 1;
     for (const segName in DATA.segments) {
-      const rep = SIM.brandRep(state.brands, curBrand, segName) * repMult;
+      const rawRep = SIM.brandRep(state.brands, curBrand, segName);
+      const rep = rawRep * repMult;
       const r = SIM.evalSegment(product, segName, state.market, rep);
       const div = document.createElement("div");
       div.className = "seg";
@@ -120,6 +121,19 @@
         ? `sell <b>$${r.price.toFixed(2)}</b>/u · margin <b class="${r.marginPct > 0 ? "good" : "warn"}">${r.marginPct}%</b> · est ${r.estUnits}u → ~$${r.revenue}`
         : `<span class="warn">no sale</span>`;
       let dealLine = "";
+      // L4: "why this price?" — the factors ARE the price (invariant-pinned in the sim)
+      if (r.priceParts) {
+        const pp = r.priceParts;
+        dealLine += `<div class="dim">price = $${pp.base} base × ${pp.elasticity.toFixed(2)} wallet` +
+          ` × ${pp.fit.toFixed(2)} want-it × ${pp.potency.toFixed(2)} potency` +
+          ` × ${pp.novelty.toFixed(2)} novelty × ${pp.brand.toFixed(2)} brand</div>`;
+      }
+      // L8/S4: market memory — the glut is per-profile, and it's not a bug
+      const pressure = SIM.floodPressure(state.market, segName);
+      if (pressure > 0.15) {
+        dealLine += `<div class="dim">market memory: recent supply ≈${(pressure * 100).toFixed(0)}% of appetite` +
+          ` — novelty is per-profile; similar products share the glut</div>`;
+      }
       if (r.purityOk && state.actual && state.stock > 0) {
         const pv = SIM.previewDeal(product,
           { price: r.price, estUnits: r.estUnits, stock: state.stock },
@@ -132,9 +146,13 @@
       if (heatMod >= 1) {
         dealLine += `<div class="warn">street heat ${localHeat.toFixed(0)} → +${heatMod.toFixed(0)} exposure here</div>`;
       }
-      if (rep > 0) {
+      // L6: never show a scaled rep without saying so — "rep 0" when raw was 12 reads as a bug
+      if (rawRep > 0) {
         const slang = SIM.streetName(state.brands, curBrand, segName);
-        dealLine += `<div class="archline">brand rep ${rep.toFixed(0)}` +
+        const scaled = repMult < 1
+          ? ` <span class="dim">(raw ${rawRep.toFixed(0)} × ${repMult} ${repMult === 0 ? "— too far off-recipe" : "variant"})</span>`
+          : "";
+        dealLine += `<div class="archline">brand rep ${rep.toFixed(0)}${scaled}` +
           (slang ? ` · they call it “${slang}”` : "") + `</div>`;
       }
       div.innerHTML = `<h3>${segName}</h3><div class="fits">${fits}</div><div>${money}</div>` + dealLine +
@@ -204,10 +222,16 @@
     const buyer = DATA.buyers[state.deal.buyer];
     const brand = $("brandName").value || state.genName || "";
     const risks = SIM.dealRisks(p, state.deal, brandFame(brand));
+    // L5: "why 63?" — every term of the §4.6 model, signed. Street heat is per-segment
+    // and shows on the segment cards; this is the venue/buyer/product baseline.
+    const ep = risks.parts;
+    const terms = [`venue ${ep.venue}`, `buyer ${ep.buyer}`, `product ${ep.product.toFixed(1)}`];
+    if (ep.fame > 0) terms.push(`<span class="warn">fame ${ep.fame}</span>`);
+    terms.push(`− skill ${ep.skill}`, `− trust ${ep.trust}`);
     $("dealHint").innerHTML =
-      `${loc.blurb} · buyer: ${buyer.blurb} · ` +
+      `${loc.blurb} · buyer: ${buyer.blurb}<br>` +
       `exposure <b class="${risks.exposure > 50 ? "warn" : "good"}">${risks.exposure.toFixed(0)}</b>` +
-      ` (conspicuousness ${risks.conspicuousness})`;
+      ` = (${terms.join(" + ").replace(/\+ −/g, "−")}) × ${ep.sizeMult} size`;
   }
 
   function renderHeat() {
@@ -223,6 +247,47 @@
       `&#128176; $${state.cash.toLocaleString()} &nbsp; &#128230; ` +
       (state.actual ? `${state.stock}u in stock` : `no batch cooked`);
     $("layLow").disabled = state.cash < 150;
+    renderCaseFile();
+  }
+
+  // L2+L3: the case file was the game's most important strategic object and a private
+  // variable. Burn-vs-ride gets made HERE — fame, linked seizures, and which signature
+  // the file points at all have to be on screen.
+  function renderCaseFile() {
+    const h = state.heatState;
+    const tier = SIM.caseTier(h);
+    const tierColor = tier >= 3 ? "#e07a5f" : tier >= 1 ? "#e8c66a" : "#7ed07e";
+    const brand = $("brandName").value || state.genName || "";
+    const fame = brandFame(brand);
+    const drift = driftInfo();
+    const curSig = SIM.signatureKey(currentRecipe());
+    const famSig = drift ? drift.anchorSig : null;
+
+    const caseLine =
+      `<b style="color:${tierColor}">${SIM.TIER_NAMES[tier]}</b> — case ${SIM.caseStrength(h).toFixed(0)}/100 ` +
+      `<span class="dim">= √(evidence ${h.evidence.toFixed(0)} × identity ${h.identity.toFixed(1)}) · warrant at 70</span>`;
+
+    const fameLine = fame > 0
+      ? `“${brand}” fame <b>${fame}</b>/15 — asked for by name, so every deal is +${fame} exposure` +
+        (fame >= 8 ? ` · <span class="warn">pattern tax: each famous sale +0.3 identity</span>` : "")
+      : `“${brand}” fame 0 — nobody asks for it by name yet`;
+
+    const sigs = Object.entries(h.seizuresBySignature).sort((a, b) => b[1] - a[1]);
+    const fileLines = sigs.length === 0
+      ? `<div class="dim">No seized product on file. Seizures of matching signatures land here — and compound.</div>`
+      : sigs.map(([sig, n]) => {
+          const mark = sig === curSig
+            ? ` <b class="warn">← your current product</b>`
+            : sig === famSig ? ` <b class="warn">← your brand family</b>` : "";
+          return `<div>&#128193; <b>${n}</b> linked seizure${n > 1 ? "s" : ""} — ` +
+            `signature <span class="dim">${sig}</span>${mark}</div>`;
+        }).join("");
+
+    $("caseFile").innerHTML =
+      `<h2>The case against you (§4.7 — evidence never decays)</h2>` +
+      `<div>${caseLine}</div>` +
+      `<div style="margin-top:4px">${fameLine}</div>` +
+      `<div style="margin-top:6px">${fileLines}</div>`;
   }
 
   function announceTier() {
@@ -239,11 +304,21 @@
     state.prevTier = tier;
   }
 
-  function renderSaleResult(res, brand, segName) {
+  function renderSaleResult(res, brand, segName, hr) {
     $("saleResultWrap").style.display = "block";
-    const heat = res.heatDelta;
-    const heatStr = (heat.street || heat.evidence || heat.identity)
-      ? `heat Δ: street +${heat.street} · evidence +${heat.evidence} · identity +${heat.identity}`
+    // L1: every point attributed to its source — silent pool growth reads as a bug.
+    const heatLines = [];
+    if (hr.street > 0.01)
+      heatLines.push(`street +${hr.street.toFixed(1)} — ${segName} saw the handoff`);
+    if (hr.evidence > 0.01)
+      heatLines.push(`evidence +${hr.evidence.toFixed(1)} — seizure #${hr.linkedPrior + 1} on this signature` +
+        (hr.linkedPrior > 0 ? ` <b>(file compounding ×${(1 + hr.linkRate * hr.linkedPrior).toFixed(1)})</b>` : ""));
+    if (hr.identityFromEvent > 0.01)
+      heatLines.push(`identity +${hr.identityFromEvent.toFixed(1)} — someone can put a name to your face`);
+    if (hr.identityFromFame > 0.01)
+      heatLines.push(`identity +${hr.identityFromFame.toFixed(2)} — the fame tax: a product asked for by name points at its maker`);
+    const heatStr = heatLines.length
+      ? heatLines.map(l => `⚠ ${l}`).join("<br>")
       : "no heat created";
     $("saleResult").innerHTML =
       `<h2>Sale Result: “${brand}” → ${segName}</h2>` +
@@ -301,6 +376,7 @@
     renderSegments(state.actual || expected);
     renderDealHint();
     renderDrift();
+    renderCaseFile(); // recipe/brand edits move the "← your product" markers live
   }
 
   $("brandName").addEventListener("input", () => { $("brandName").dataset.auto = "0"; refresh(true); });
@@ -407,7 +483,7 @@
     // strength; a genuinely different product starts its own (weaker) chain.
     const drift = driftInfo();
     const inFamily = drift && drift.d < 0.30;
-    SIM.applyDeal(state.heatState, segName, res.heatDelta, {
+    const heatReport = SIM.applyDeal(state.heatState, segName, res.heatDelta, {
       completed: res.moved > 0,
       signature: inFamily ? drift.anchorSig : SIM.signatureKey(currentRecipe()),
       fame: brandFame(brand),
@@ -441,7 +517,7 @@
       heat: `+${res.heatDelta.street}/+${res.heatDelta.evidence}/+${res.heatDelta.identity}`,
     });
 
-    renderSaleResult(res, brand, segName);
+    renderSaleResult(res, brand, segName, heatReport);
     renderSalesHistory();
     renderHeat();
     $("flavor").textContent = "";

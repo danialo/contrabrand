@@ -405,7 +405,15 @@ var CONTRABRAND = (() => {
     else if (novelty < 0.7) warnings.push("market flooded with this profile");
     const core = purityOk && !glutted ? effectFit * qualityFit * riskFit * novelty : 0;
     const priceMult = 1.6 - seg.elasticity;
-    const price = purityOk ? BASE_VALUE * priceMult * (0.55 + 0.9 * effectFit * qualityFit * riskFit) * (0.6 + q.pot / 125) * (0.4 + 0.6 * novelty) * brandFit : 0;
+    const priceParts = purityOk ? {
+      base: BASE_VALUE,
+      elasticity: priceMult,
+      fit: 0.55 + 0.9 * effectFit * qualityFit * riskFit,
+      potency: 0.6 + q.pot / 125,
+      novelty: 0.4 + 0.6 * novelty,
+      brand: brandFit
+    } : null;
+    const price = priceParts ? priceParts.base * priceParts.elasticity * priceParts.fit * priceParts.potency * priceParts.novelty * priceParts.brand : 0;
     const estUnits = Math.round(seg.appetite * core * brandPull);
     const margin = price > 0 ? (price - product.unitCost) / price : 0;
     return {
@@ -414,6 +422,7 @@ var CONTRABRAND = (() => {
       riskFit,
       novelty,
       purityOk,
+      priceParts,
       price: Math.round(price * 100) / 100,
       estUnits,
       marginPct: Math.round(margin * 100),
@@ -555,8 +564,18 @@ var CONTRABRAND = (() => {
     const buyer = BUYERS[choice.buyer];
     const size = DEAL_SIZES[choice.size];
     const conspic = conspicuousness(product, fame);
+    const parts = {
+      venue: loc.visibility,
+      buyer: buyer.risk,
+      product: conspic - fame,
+      fame,
+      heat: heatMod,
+      skill,
+      trust: buyer.trust,
+      sizeMult: size.exposureMult
+    };
     const exposure = clamp3(
-      (loc.visibility + buyer.risk + conspic + heatMod - skill - buyer.trust) * size.exposureMult,
+      (parts.venue + parts.buyer + parts.product + parts.fame + parts.heat - parts.skill - parts.trust) * parts.sizeMult,
       0,
       100
     );
@@ -565,6 +584,7 @@ var CONTRABRAND = (() => {
     const evidenceScore = (conspic + exposure * 0.5) * loc.evidenceW * size.evidenceMult;
     return {
       exposure,
+      parts,
       conspicuousness: Math.round(conspic * 10) / 10,
       pInterrupt: Math.min(0.75, interruptScore / 280),
       pIdentify: Math.min(0.6, Math.max(0, identifyScore) / 400),
@@ -690,7 +710,7 @@ var CONTRABRAND = (() => {
     "Case building",
     "Warrant"
   ];
-  var TIER_THRESHOLDS = [10, 25, 50, 80];
+  var TIER_THRESHOLDS = [10, 25, 50, 70];
   var clamp4 = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
   function newHeat() {
     return { street: {}, evidence: 0, identity: 0, seizuresBySignature: {} };
@@ -713,22 +733,33 @@ var CONTRABRAND = (() => {
   }
   function applyDeal(heat, segName, delta, opts) {
     const { completed, signature, fame = 0, trace = 50, linkScale = 1 } = opts;
+    const streetBefore = heat.street[segName] ?? 0;
     heat.street[segName] = clamp4(
-      (heat.street[segName] ?? 0) + (completed ? 0.5 : 0) + delta.street * 3,
+      streetBefore + (completed ? 0.5 : 0) + delta.street * 3,
       0,
       100
     );
+    let evidenceGain = 0, linkedPrior = 0, linkRate = 0;
     if (delta.evidence > 0) {
-      const linkRate = (0.2 + 0.6 * (trace / 100)) * linkScale;
-      const linked = heat.seizuresBySignature[signature] ?? 0;
-      heat.evidence = clamp4(heat.evidence + delta.evidence * 4 * (1 + linkRate * linked), 0, 100);
-      heat.seizuresBySignature[signature] = linked + 1;
+      linkRate = (0.2 + 0.6 * (trace / 100)) * linkScale;
+      linkedPrior = heat.seizuresBySignature[signature] ?? 0;
+      const evBefore = heat.evidence;
+      heat.evidence = clamp4(heat.evidence + delta.evidence * 4 * (1 + linkRate * linkedPrior), 0, 100);
+      evidenceGain = heat.evidence - evBefore;
+      heat.seizuresBySignature[signature] = linkedPrior + 1;
     }
-    heat.identity = clamp4(
-      heat.identity + delta.identity * 5 + (completed && fame >= 8 ? 1 / 3 : 0),
-      0,
-      100
-    );
+    const fameTax = completed && fame >= 8 ? 1 / 3 : 0;
+    const idBefore = heat.identity;
+    heat.identity = clamp4(heat.identity + delta.identity * 5 + fameTax, 0, 100);
+    const idGain = heat.identity - idBefore;
+    return {
+      street: heat.street[segName] - streetBefore,
+      evidence: evidenceGain,
+      identityFromEvent: Math.max(0, idGain - fameTax),
+      identityFromFame: Math.min(fameTax, idGain),
+      linkedPrior,
+      linkRate
+    };
   }
   function cookTick(heat) {
     const decay = caseTier(heat) >= 1 ? 0.1 : 0.15;

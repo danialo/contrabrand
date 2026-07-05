@@ -15,6 +15,16 @@ export interface Market {
   flooded: Record<string, FloodEntry[]>;
 }
 
+/** Multiplicative factors whose product IS the price (playtest L4: "why $24?"). */
+export interface PriceParts {
+  base: number;      // BASE_VALUE
+  elasticity: number; // what this segment's wallet does to any price
+  fit: number;       // how much wanting it lets you charge
+  potency: number;   // strength premium
+  novelty: number;   // freshness vs the current glut
+  brand: number;     // the name on the bag
+}
+
 export interface SegmentEval {
   effectFit: number;
   qualityFit: number;
@@ -22,6 +32,8 @@ export interface SegmentEval {
   novelty: number;
   purityOk: boolean;
   price: number;
+  /** null when they refuse outright (purity floor) — there is no price to explain */
+  priceParts: PriceParts | null;
   estUnits: number;
   marginPct: number;
   revenue: number;
@@ -108,15 +120,25 @@ export function evalSegment(product: Product, segName: string, market: Market, b
   // CLEARING PRICE too (§2.4), not just unit demand: a flooded profile pays less,
   // and it bites — down to ~a 45% discount at full flood.
   const priceMult = 1.6 - seg.elasticity;
-  const price = purityOk
-    ? BASE_VALUE * priceMult * (0.55 + 0.9 * effectFit * qualityFit * riskFit)
-      * (0.6 + q.pot / 125) * (0.4 + 0.6 * novelty) * brandFit
+  // Kept as named factors so the UI can show the composition — the product of
+  // priceParts must equal the price (invariant-pinned).
+  const priceParts: PriceParts | null = purityOk ? {
+    base: BASE_VALUE,
+    elasticity: priceMult,
+    fit: 0.55 + 0.9 * effectFit * qualityFit * riskFit,
+    potency: 0.6 + q.pot / 125,
+    novelty: 0.4 + 0.6 * novelty,
+    brand: brandFit,
+  } : null;
+  const price = priceParts
+    ? priceParts.base * priceParts.elasticity * priceParts.fit
+      * priceParts.potency * priceParts.novelty * priceParts.brand
     : 0;
   const estUnits = Math.round(seg.appetite * core * brandPull);
   const margin = price > 0 ? (price - product.unitCost) / price : 0;
 
   return {
-    effectFit, qualityFit, riskFit, novelty, purityOk,
+    effectFit, qualityFit, riskFit, novelty, purityOk, priceParts,
     price: Math.round(price * 100) / 100,
     estUnits,
     marginPct: Math.round(margin * 100),
