@@ -699,6 +699,7 @@
 
     renderSaleResult(res, brand, segName, heatReport);
     renderSalesHistory();
+    renderNotebook(); // keep the Revenue column live as money comes in
     renderHeat();
     $("flavor").textContent = "";
     announceTier();
@@ -744,10 +745,14 @@
     const tbody = $("notebook").querySelector("tbody");
     tbody.innerHTML = "";
     state.notebook.forEach(row => {
+      // real money, not a projection: what this brand has actually earned to date
+      const revenue = state.sales.filter(s => s.brand === row.brand)
+        .reduce((a, s) => a + s.revenue, 0);
       const tr = document.createElement("tr");
       tr.innerHTML = `<td>${row.brand}</td><td class="dim">${row.gen}</td><td>${row.recipe}</td>` +
         `<td>${row.process}</td><td class="exp">${row.expected}</td><td class="actual">${row.actual}</td>` +
-        `<td class="archline">${row.arch}</td><td>${row.best}</td>`;
+        `<td class="archline">${row.arch}</td><td>${row.best}</td>` +
+        `<td class="good">$${revenue.toLocaleString()}</td>`;
       const td = document.createElement("td");
       const btn = document.createElement("button");
       btn.textContent = "Load";
