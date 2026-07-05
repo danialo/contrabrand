@@ -96,6 +96,7 @@ const SLANG: Record<string, (base: string) => string> = {
   "Wellness Crowd": b => `Soft ${b}`,
   "The Desperate": b => `Street ${b}`,
   "The Numb": b => `${b} Sleep`,
+  "Psychonauts": b => `Cosmic ${b}`,
 };
 
 const copyRecipe = (r: Recipe): Recipe => ({

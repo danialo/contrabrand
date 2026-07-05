@@ -48,4 +48,15 @@ export const SEGMENTS: Record<string, Segment> = {
     toxThreshold: 80, toxSoftness: 20, purityFloor: 5, scandal: "low",
     weights: { pot: 0.35, pur: 0.05, smooth: 0.15, stab: 0.05, addict: 0.20, tox: -0.05 },
   },
+  // Sixth segment — the "Neon hole" (design-lead playtest, 2026-07-05): psychedelics
+  // had an ingredient, an archetype, and a trace bill — and no buyer above preferred
+  // psy 10. Same fix as the Gravemilk hole. The consciousness-expansion scene: rich
+  // wallet, scene-loyal, terrified of bad trips, and the only crowd that PUNISHES
+  // addictiveness — which Neon Spores is the only ingredient to lower. They define
+  // each other, like Grave Salt and The Numb.
+  "Psychonauts": {
+    preferred: [5, 25, 65, 10], appetite: 30, elasticity: 0.35, loyalty: 0.7,
+    toxThreshold: 30, toxSoftness: 8, purityFloor: 45, scandal: "high",
+    weights: { pot: 0.15, pur: 0.20, smooth: 0.20, stab: 0.15, addict: -0.20, tox: -0.40 },
+  },
 };

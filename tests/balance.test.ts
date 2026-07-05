@@ -65,6 +65,7 @@ describe("A3: no god recipe", () => {
       "Wellness Crowd": LULL,
       "The Desperate": GUTTER,
       "The Numb": GRAVEMILK,
+      "Psychonauts": recipe({ "Neon Spores": 55, "Glass Bloom": 45 }, "Standard", 50, 50, 0), // Fizzlewhip
     };
     for (const seg of Object.keys(SEGMENTS)) {
       const m = newMarket();
@@ -314,5 +315,32 @@ describe("Trend hazard (tastes drift on the world's schedule, not a free button)
     const before = [...m.preferred["Connoisseurs"]];
     for (let i = 0; i < 100; i++) tickMarket(m);
     expect(m.preferred["Connoisseurs"]).toEqual(before);
+  });
+});
+
+describe("The Neon hole is closed (sixth segment: Psychonauts, 2026-07-05)", () => {
+  const FIZZLE = recipe({ "Neon Spores": 55, "Glass Bloom": 45 }, "Standard", 50, 50, 0);
+
+  it("a Neon-based product finally has a profitable home", () => {
+    const r = evalSegment(product(FIZZLE), "Psychonauts", newMarket());
+    expect(r.purityOk).toBe(true);
+    expect(r.estUnits).toBeGreaterThan(0);
+    expect(r.marginPct).toBeGreaterThan(30);
+  });
+
+  it("the specialist beats the cheap-volume product in its own house", () => {
+    const cheap = product(recipe({ "Spark Base": 100, "Velvet Binder": 66 }, "Standard", 55, 45, 15));
+    const m = newMarket();
+    expect(evalSegment(product(FIZZLE), "Psychonauts", m).revenue)
+      .toBeGreaterThan(evalSegment(cheap, "Psychonauts", m).revenue);
+  });
+
+  it("they punish addictive product — the only crowd that does", () => {
+    // addict weight is negative: same product, more addictive = worse quality fit here
+    const clean = product(FIZZLE);
+    const hooked = { ...clean, quality: { ...clean.quality, addict: 90 } };
+    const m = newMarket();
+    expect(evalSegment(hooked, "Psychonauts", m).qualityFit)
+      .toBeLessThan(evalSegment(clean, "Psychonauts", m).qualityFit);
   });
 });
