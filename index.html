@@ -42,8 +42,9 @@
            padding: 4px 10px; cursor: pointer; }
   button:hover { background: #40507a; }
   button:disabled { opacity: 0.35; cursor: default; }
-  #actions { padding: 10px 12px; display: flex; gap: 10px; align-items: center; }
-  #flavor { color: #b8a45f; margin-left: 8px; font-style: italic; }
+  #actions { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #3a3f4e;
+             display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  #flavor { color: #b8a45f; font-style: italic; width: 100%; }
   table { border-collapse: collapse; width: 100%; margin-top: 6px; font-size: 12px; }
   th, td { border: 1px solid #2e313c; padding: 3px 6px; text-align: left; }
   th { color: #8fa3c7; background: #1a1c22; }
@@ -68,6 +69,19 @@
       <div id="knobs"></div>
       <h2 style="margin-top:12px" title="M3 — capability creates value; capability creates footprint">The Lab (M3)</h2>
       <div id="lab"></div>
+      <div id="actions">
+        <button id="runBatch">&#9889; Run Batch</button>
+        <button id="logBatch" disabled>&#128211; Log to Notebook</button>
+        <button id="shiftTrend">&#127744; Shift Market Trend</button>
+        <button id="layLow" title="pass time producing nothing — streets cool, evidence doesn't">&#128374; Lay Low ($150)</button>
+        <span id="flavor"></span>
+      </div>
+      <div id="saleResultWrap" style="display:none; margin-top:8px">
+        <div class="panel" id="saleResult" style="border-color:#5a4a2e"></div>
+      </div>
+      <div id="caseFileWrap" style="margin-top:8px">
+        <div class="panel" id="caseFile" style="border-color:#4a3a3a"></div>
+      </div>
     </div>
 
     <div id="center" class="panel">
@@ -100,22 +114,6 @@
       <h2>Customers (§2.4 — needs · preferences · requirements)</h2>
       <div id="segments"></div>
     </div>
-  </div>
-
-  <div id="actions">
-    <button id="runBatch">&#9889; Run Batch</button>
-    <button id="logBatch" disabled>&#128211; Log to Notebook</button>
-    <button id="shiftTrend">&#127744; Shift Market Trend</button>
-    <button id="layLow" title="pass time producing nothing — streets cool, evidence doesn't">&#128374; Lay Low ($150)</button>
-    <span id="flavor"></span>
-  </div>
-
-  <div id="saleResultWrap" style="padding:0 10px; display:none">
-    <div class="panel" id="saleResult" style="border-color:#5a4a2e"></div>
-  </div>
-
-  <div id="caseFileWrap" style="padding:8px 10px 0">
-    <div class="panel" id="caseFile" style="border-color:#4a3a3a"></div>
   </div>
 
   <div id="notebookWrap">
