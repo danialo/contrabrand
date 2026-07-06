@@ -252,13 +252,19 @@
       const rawRep = SIM.brandRep(state.brands, curBrand, segName);
       const rep = rawRep * repMult;
       const r = SIM.evalSegment(product, segName, state.market, rep);
-      if (r.purityOk && r.estUnits > 0 && (!best || r.revenue > best.r.revenue)) best = { segName, r };
+      const bringable = Math.min(r.estUnits, state.actual ? state.stock : product.batchUnits);
+      const realRev = Math.round(bringable * r.price);
+      if (r.purityOk && r.estUnits > 0 && (!best || realRev > best.realRev)) best = { segName, r, realRev };
       const div = document.createElement("div");
       div.className = "seg";
       const fits = `effect ${(r.effectFit * 100).toFixed(0)}% · quality ${(r.qualityFit * 100).toFixed(0)}% · ` +
                    `risk ${(r.riskFit * 100).toFixed(0)}% · novelty ${(r.novelty * 100).toFixed(0)}%`;
+      // L10: the projection is clamped to what YOU can bring — the segment's appetite
+      // applied to units you don't have was steering formulation decisions wrong.
+      const bring = Math.min(r.estUnits, state.actual ? state.stock : product.batchUnits);
       const money = r.purityOk
-        ? `sell <b>$${r.price.toFixed(2)}</b>/u · margin <b class="${r.marginPct > 0 ? "good" : "warn"}">${r.marginPct}%</b> · est ${r.estUnits}u → ~$${r.revenue}`
+        ? `sell <b>$${r.price.toFixed(2)}</b>/u · margin <b class="${r.marginPct > 0 ? "good" : "warn"}">${r.marginPct}%</b> · ` +
+          `wants ${r.estUnits}u/deal${bring < r.estUnits ? ` · you can bring ${bring}u` : ""} → ~$${Math.round(bring * r.price)}/deal`
         : `<span class="warn">no sale</span>`;
       let dealLine = "";
       // L4: "why this price?" — the factors ARE the price (invariant-pinned in the sim)
@@ -321,7 +327,7 @@
     }
     $("bestMarket").innerHTML = best
       ? `Best market right now: <b>${best.segName}</b> — $${best.r.price.toFixed(2)}/u · ` +
-        `margin ${best.r.marginPct}% · ~${best.r.estUnits}u/deal`
+        `margin ${best.r.marginPct}% · ~$${best.realRev} for your ${state.actual ? "stock" : "batch"}`
       : `<span class="warn">No market will touch this product right now.</span>`;
   }
 
@@ -400,7 +406,8 @@
     const parts = [`rep ${Math.round(un.repNow)}/${def.unlockRep}`];
     if (def.unlockFame > 0) parts.push(`fame ${un.fameNow}/${def.unlockFame}`);
     if (def.needsFamily && !un.familyOk) parts.push(`<span class="warn">needs a proven family that meets their standards</span>`);
-    el.innerHTML = `<div class="dim">&#128274; ${def.name} — buys in weight, doesn't know you yet · ${parts.join(" · ")}</div>`;
+    el.innerHTML = `<div class="dim">&#128274; ${def.name} — buys in weight at ` +
+      `<b>$${Math.round(def.payMult * 26)}/u</b> contract (+quality bonuses), doesn't know you yet · ${parts.join(" · ")}</div>`;
     return el;
   }
 
