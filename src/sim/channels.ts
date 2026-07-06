@@ -125,9 +125,11 @@ export const CHANNELS: Record<string, ChannelDef> = {
       { kind: "quality-min", key: "pur", value: 60 },
       { kind: "quality-min", key: "smooth", value: 50, surplus: 0.008 },
     ],
+    // F12+D2: variants near the clean-sedative means — Lull passes all four on a good
+    // roll, and a bad roll can genuinely fail (tox 24 det vs a 26 ceiling, band ±3).
     variantReqs: [
-      { kind: "quality-min", key: "smooth", value: 60 },
-      { kind: "quality-max", key: "tox", value: 22 },
+      { kind: "quality-min", key: "smooth", value: 56 },
+      { kind: "quality-max", key: "tox", value: 26 },
       { kind: "quality-max", key: "addict", value: 35 },
       { kind: "quality-min", key: "stab", value: 45 },
     ],
@@ -139,7 +141,9 @@ export const CHANNELS: Record<string, ChannelDef> = {
   "Connoisseur Circle": {
     name: "Connoisseur Circle", segment: "Connoisseurs",
     payMult: 1.8, unlockRep: 35, unlockFame: 5, needsFamily: true,
-    sizeMin: 25, sizeMax: 60, deadlineMin: 4, deadlineMax: 6, offerEveryDays: 4,
+    // F12: boutique orders deepened (25-60 -> 30-85) - the Circle must be a business,
+    // not a tip jar. Still far below Crew scale: boutique stays boutique.
+    sizeMin: 30, sizeMax: 85, deadlineMin: 4, deadlineMax: 6, offerEveryDays: 4,
     // The Circle pays for surplus purity above all — 70 and 95 are different products
     // to them (F11). cutFlag product is penalized at payout: filler insults them.
     baseReqs: [
@@ -147,16 +151,41 @@ export const CHANNELS: Record<string, ChannelDef> = {
       { kind: "quality-min", key: "smooth", value: 55, surplus: 0.008 },
       { kind: "quality-max", key: "tox", value: 20 },
     ],
+    // F12+D2: variants sit NEAR the boutique archetypes' means — fillable by good
+    // product, failable by a bad roll. (eup ≥ 40 was unfillable: Halo's eup is 22.)
     variantReqs: [
-      { kind: "effect-min", key: 1, value: 40 }, // euphoria
-      { kind: "effect-min", key: 0, value: 30 }, // stimulant
+      { kind: "effect-min", key: 1, value: 18 }, // euphoria — a Halo-class blend clears it
       { kind: "quality-min", key: "pur", value: 78 },
-      { kind: "quality-min", key: "smooth", value: 65 },
+      { kind: "quality-min", key: "smooth", value: 62 },
+      { kind: "quality-min", key: "stab", value: 55 },
     ],
     risk: { visibility: 6, streetMult: 0.2, identityMult: 1.3, evidenceMult: 0.8 },
     cutPenalty: 0.20,
     dirtyRepDamage: 30,
     blurb: "small orders, absurd prices, zero forgiveness — they know exactly who you are",
+  },
+  "Festival Plug": {
+    name: "Festival Plug", segment: "Psychonauts",
+    // F12 un-banked this: Neon's charter is "weird niche, high upside," and without a
+    // Psychonaut channel its role lane capped at retail scraps. Festival runs are big,
+    // periodic, public — decent anonymity in the crowd, but product WILL be tested.
+    payMult: 1.7, unlockRep: 25, unlockFame: 0, needsFamily: true,
+    sizeMin: 50, sizeMax: 140, deadlineMin: 4, deadlineMax: 6, offerEveryDays: 4,
+    baseReqs: [
+      { kind: "effect-min", key: 2, value: 40 }, // psychedelic — the whole point
+      { kind: "quality-max", key: "tox", value: 25, surplus: 0.012 }, // bad trips end plugs
+      { kind: "quality-min", key: "pur", value: 50 },
+    ],
+    variantReqs: [
+      { kind: "quality-max", key: "addict", value: 30, surplus: 0.010 }, // the scene's ethic — and Neon's specialty
+      { kind: "quality-min", key: "smooth", value: 55 },
+      { kind: "effect-min", key: 2, value: 48 }, // the deep-end order
+      { kind: "quality-min", key: "stab", value: 50 },
+    ],
+    risk: { visibility: 18, streetMult: 1.0, identityMult: 0.8, evidenceMult: 1.2 },
+    cutPenalty: 0.15,
+    dirtyRepDamage: 15,
+    blurb: "big weekends, big orders, and a crowd that assays everything — reverently",
   },
 };
 
