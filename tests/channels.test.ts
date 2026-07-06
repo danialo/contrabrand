@@ -320,3 +320,24 @@ describe("F11: selective upside — surplus quality is paid, not ignored", () =>
       .toBeCloseTo(orderPayout(base, crewOrder, crew).mult, 5); // the Crew doesn't care
   });
 });
+
+describe("Street Crew is a floor, never the optimum (design-lead call on the omnivore)", () => {
+  // "Street Crew can be broad. It cannot be universally optimal." A spec-optimized
+  // product must earn more per unit in its MATCHING channel than dumped to the Crew.
+  const netPerUnit = (r: Recipe, chName: string) => {
+    const def = CHANNELS[chName];
+    const p = computeProduct(r, false)!;
+    const order = rollOrder(def, 0, () => 0.5);
+    if (!checkSpec(p, order.reqs).pass) return -Infinity;
+    const pay = order.units * order.unitPrice * orderPayout(p, order, def).mult;
+    return (pay - p.unitCost * order.units) / order.units;
+  };
+
+  it("Lull earns more per unit at the Wellness Distributor than at the Crew", () => {
+    expect(netPerUnit(LULL, "Wellness Distributor")).toBeGreaterThan(netPerUnit(LULL, "Street Crew"));
+  });
+
+  it("Halo earns more per unit at the Circle than at the Crew", () => {
+    expect(netPerUnit(HALO, "Connoisseur Circle")).toBeGreaterThan(netPerUnit(HALO, "Street Crew"));
+  });
+});

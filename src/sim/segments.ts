@@ -20,6 +20,10 @@ export interface Segment {
 }
 
 export const SEGMENTS: Record<string, Segment> = {
+  // Connoisseur RETAIL is deliberately dead (design-lead call, 2026-07-05): appetite
+  // 20 clears nobody's batch, and that's the fiction — "retail Connoisseurs do not
+  // buy weight from strangers; the Circle is how you reach them." Retail exposure is
+  // discovery, not business. Do not bump appetite unless human play says it's broken.
   "Connoisseurs": {
     preferred: [30, 40, 10, 0], appetite: 20, elasticity: 0.2, loyalty: 0.9,
     toxThreshold: 20, toxSoftness: 6, purityFloor: 65, scandal: "high",

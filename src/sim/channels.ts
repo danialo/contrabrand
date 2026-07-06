@@ -104,6 +104,10 @@ export const CHANNELS: Record<string, ChannelDef> = {
     cutPenalty: 0,
     dirtyRepDamage: 5,
     blurb: "they move weight fast and ask questions never — until someone's parked outside",
+    // Design-lead call (2026-07-05): the Crew stays an OMNIVORE — broad acceptance is
+    // its job (the fallback liquidity pool for off-spec volume). The guardrails that
+    // keep it a floor, never the optimum: lowest payMult, highest evidence terms, no
+    // premium surplus worth chasing. Pinned: matched channels out-earn it per unit.
   },
   "Wellness Distributor": {
     name: "Wellness Distributor", segment: "Wellness Crowd",
