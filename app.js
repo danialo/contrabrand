@@ -403,7 +403,8 @@
     }
 
     const un = SIM.channelUnlocked(def, state.brands);
-    const parts = [`rep ${Math.round(un.repNow)}/${def.unlockRep}`];
+    const salesOut = Math.max(1, Math.ceil((def.unlockRep - un.repNow) / 9));
+    const parts = [`rep ${Math.round(un.repNow)}/${def.unlockRep} <span class="dim">(~${salesOut} on-profile sales out)</span>`];
     if (def.unlockFame > 0) parts.push(`fame ${un.fameNow}/${def.unlockFame}`);
     if (def.needsFamily && !un.familyOk) parts.push(`<span class="warn">needs a proven family that meets their standards</span>`);
     el.innerHTML = `<div class="dim">&#128274; ${def.name} — buys in weight at ` +
@@ -883,6 +884,7 @@
         recipe: currentRecipe(),
         size: state.deal.size,
         moved: res.moved,
+        fit: evalResult.effectFit, // F13 progress credit — wanted product builds the name faster
       });
       res.read.push(...brandEvents);
     }
