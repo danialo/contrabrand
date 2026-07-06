@@ -325,10 +325,29 @@
       if (chDef) div.append(renderChannelBlock(chDef, product));
       box.append(div);
     }
-    $("bestMarket").innerHTML = best
-      ? `Best market right now: <b>${best.segName}</b> — $${best.r.price.toFixed(2)}/u · ` +
+    // L11: "best market" was revenue-myopic — for premium products it recommended
+    // the dominated strategy (dump into the deep pool) and hid the investment lane.
+    // If this product could open a LOCKED channel, say where the apprenticeship is.
+    let invest = "";
+    if (product) {
+      let bestInv = null;
+      for (const cn in DATA.channels) {
+        const def = DATA.channels[cn];
+        const st = state.channels[cn];
+        const un = SIM.channelUnlocked(def, state.brands);
+        if (un.unlocked || st.offer || st.active) continue;
+        if (!SIM.checkSpec(product, def.baseReqs).pass) continue;
+        if (!bestInv || def.payMult > bestInv.payMult) bestInv = def;
+      }
+      if (bestInv && (!best || bestInv.segment !== best.segName)) {
+        invest = `<br>Investment market: <b>${bestInv.segment}</b> — on-profile sales there ` +
+          `unlock the ${bestInv.name} <b>($${Math.round(bestInv.payMult * 26)}/u)</b>`;
+      }
+    }
+    $("bestMarket").innerHTML = (best
+      ? `Best money today: <b>${best.segName}</b> — $${best.r.price.toFixed(2)}/u · ` +
         `margin ${best.r.marginPct}% · ~$${best.realRev} for your ${state.actual ? "stock" : "batch"}`
-      : `<span class="warn">No market will touch this product right now.</span>`;
+      : `<span class="warn">No market will touch this product right now.</span>`) + invest;
   }
 
   // ---------- M3.5: channels + standing orders (on the segment cards, no new panel)
