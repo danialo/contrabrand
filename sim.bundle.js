@@ -183,6 +183,10 @@ var CONTRABRAND = (() => {
 
   // src/sim/segments.ts
   var SEGMENTS = {
+    // Connoisseur RETAIL is deliberately dead (design-lead call, 2026-07-05): appetite
+    // 20 clears nobody's batch, and that's the fiction — "retail Connoisseurs do not
+    // buy weight from strangers; the Circle is how you reach them." Retail exposure is
+    // discovery, not business. Do not bump appetite unless human play says it's broken.
     "Connoisseurs": {
       preferred: [30, 40, 10, 0],
       appetite: 20,
@@ -1194,6 +1198,10 @@ var CONTRABRAND = (() => {
       cutPenalty: 0,
       dirtyRepDamage: 5,
       blurb: "they move weight fast and ask questions never \u2014 until someone's parked outside"
+      // Design-lead call (2026-07-05): the Crew stays an OMNIVORE — broad acceptance is
+      // its job (the fallback liquidity pool for off-spec volume). The guardrails that
+      // keep it a floor, never the optimum: lowest payMult, highest evidence terms, no
+      // premium surplus worth chasing. Pinned: matched channels out-earn it per unit.
     },
     "Wellness Distributor": {
       name: "Wellness Distributor",
