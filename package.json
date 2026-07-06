@@ -2,13 +2,14 @@
   "name": "contrabrand",
   "version": "0.1.0",
   "private": true,
-  "description": "Production-first drug-manufacturing sim — see DESIGN.md",
+  "description": "Production-first drug-manufacturing sim \u2014 see DESIGN.md",
   "type": "module",
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "build:sim": "esbuild src/sim/index.ts --bundle --format=iife --global-name=CONTRABRAND --outfile=src/ui/sim.bundle.js"
+    "build:sim": "esbuild src/sim/index.ts --bundle --format=iife --global-name=CONTRABRAND --outfile=src/ui/sim.bundle.js",
+    "deploy:pages": "npm run build:sim && git add src/ui/sim.bundle.js && git diff --cached --quiet || git commit -m 'Rebuild sim bundle for deploy'; git subtree push --prefix src/ui origin gh-pages"
   },
   "devDependencies": {
     "esbuild": "^0.28.1",

@@ -1,3 +1,5 @@
 node_modules/
 dist/
 *.log
+# playtest logs stay local — process notes, not product
+PLAYTEST-*.md
