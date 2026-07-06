@@ -344,11 +344,18 @@
       const daysLeft = o.dueDay - state.clock.day;
       const enough = state.actual && state.stock >= o.units;
       const spec = state.actual ? SIM.checkSpec(state.actual, o.reqs) : null;
+      // F11: surplus quality is paid — show what THIS batch would actually earn
+      const po = SIM.orderPayout(specProduct, o, def);
+      const payLine = po.mult !== 1
+        ? ` → <b class="${po.mult > 1 ? "good" : "warn"}">$${Math.round(o.units * o.unitPrice * po.mult).toLocaleString()}</b> ` +
+          `<span class="dim">(quality ×${po.mult.toFixed(2)})</span>`
+        : "";
       el.innerHTML =
         `<div><b>&#128230; ${def.name}</b> — committed: <b>${o.units}u @ $${o.unitPrice}/u</b> ` +
-        `= $${Math.round(o.units * o.unitPrice).toLocaleString()} · ` +
+        `= $${Math.round(o.units * o.unitPrice).toLocaleString()}${payLine} · ` +
         `<span class="${daysLeft <= 1 ? "warn" : "dim"}">due day ${o.dueDay} (${daysLeft}d left)</span></div>` +
         `<div>${specLinesHtml(specProduct, o.reqs)}</div>` +
+        (po.lines.length ? `<div class="dim">${po.lines.join(" · ")}</div>` : "") +
         `<div class="dim">stock ${state.stock}/${o.units}u needed · trust ${st.trust}</div>`;
       const btn = document.createElement("button");
       const dirty = spec && !spec.pass;

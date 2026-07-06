@@ -36,7 +36,7 @@ import { DEFAULT_SITE, SITES, STARTING_CASH, overCapacity, raidLosses, siteDaily
 import { EQUIPMENT, GEAR_SLOTS, SLOT_LABELS, gearMods, gearValue, newFreeLoadout } from "./equipment";
 import { applyPaperTrail } from "./heat";
 import {
-  CHANNELS, acceptOrder, channelUnlocked, checkSpec, fulfillOrder, newChannelBook,
+  CHANNELS, acceptOrder, channelUnlocked, checkSpec, fulfillOrder, newChannelBook, orderPayout,
   reqLabel, tickChannels,
 } from "./channels";
 
@@ -59,6 +59,6 @@ export const SIM = {
   DEALS_PER_DAY, newClock, dealTick, dayTick,
   DEFAULT_SITE, STARTING_CASH, GEAR_SLOTS, SLOT_LABELS, siteDailyCost, overCapacity, raidLosses,
   gearMods, gearValue, newFreeLoadout, applyPaperTrail,
-  newChannelBook, channelUnlocked, tickChannels, acceptOrder, fulfillOrder, checkSpec, reqLabel,
+  newChannelBook, channelUnlocked, tickChannels, acceptOrder, fulfillOrder, checkSpec, reqLabel, orderPayout,
 };
 export const NAMES = { generate: generateName, slang: slangLine };

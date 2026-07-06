@@ -15,14 +15,22 @@ import type { HeatDelta } from "./exposure";
  * so orders are always formulation problems, never recipes. Formulate stays the verb.
  */
 export type ReqKind = "quality-min" | "quality-max" | "effect-min";
-export interface Requirement { kind: ReqKind; key: QualityKey | number; value: number }
+export interface Requirement { kind: ReqKind; key: QualityKey | number; value: number; surplus?: number }
 
 /** Channel-side requirement: thresholds RELAX with trust (design-lead call — trust
  *  extends credit, it doesn't add inspectors: a stranger gets assayed hard, a proven
  *  name earns slack). `value` is the trust-0 entry bar; `atMaxTrust` is what a fully
  *  trusted supplier can get away with — the redline floor trust approaches but never
- *  crosses. True "slips through the assay once" leniency is banked with fog/short-con. */
+ *  crosses. True "slips through the assay once" leniency is banked with fog/short-con.
+ *
+ *  `surplus` (F11 fix — selective upside, not universal generosity): pay bonus per
+ *  point BEYOND the threshold on this axis. Meeting the floor gets you paid;
+ *  exceeding what THIS buyer loves earns margin. Purity 70 and purity 95 are no
+ *  longer economically identical to the Circle. */
 export interface ChannelReq extends Requirement { atMaxTrust?: number }
+
+/** Total surplus is capped — premium is a premium, not a money printer. */
+export const SURPLUS_CAP = 0.5;
 
 const QLABEL: Record<string, string> = {
   pot: "potency", pur: "purity", smooth: "smoothness",
@@ -65,6 +73,8 @@ export interface ChannelDef {
   baseReqs: ChannelReq[];                // the channel's identity — every order
   variantReqs: ChannelReq[];             // watch item: one extra per offer, varies
   risk: { visibility: number; streetMult: number; identityMult: number; evidenceMult: number };
+  /** payout penalty when the delivered product is cut-flagged — filler insults premium buyers */
+  cutPenalty: number;
   /** rep damage in the segment when you try to hand over product that fails spec */
   dirtyRepDamage: number;
   blurb: string;
@@ -80,7 +90,8 @@ export const CHANNELS: Record<string, ChannelDef> = {
     // tox ≤ 55); a proven name earns slack down to the redline floor (35/75) —
     // never past it. Trust is margin: cheaper product passes the same contract.
     baseReqs: [
-      { kind: "quality-min", key: "pot", value: 50, atMaxTrust: 35 },
+      // risky markets pay for potency: surplus on the axis they actually crave
+      { kind: "quality-min", key: "pot", value: 50, atMaxTrust: 35, surplus: 0.005 },
       { kind: "quality-max", key: "tox", value: 55, atMaxTrust: 75 },
     ],
     variantReqs: [
@@ -90,6 +101,7 @@ export const CHANNELS: Record<string, ChannelDef> = {
       { kind: "effect-min", key: 0, value: 35 }, // stimulant
     ],
     risk: { visibility: 26, streetMult: 1.5, identityMult: 1.6, evidenceMult: 2.0 },
+    cutPenalty: 0,
     dirtyRepDamage: 5,
     blurb: "they move weight fast and ask questions never — until someone's parked outside",
   },
@@ -102,9 +114,12 @@ export const CHANNELS: Record<string, ChannelDef> = {
       // makes sed 40 + tox ≤ 30 unsatisfiable — a spec no honest recipe can pass is
       // dead content AND a permanently locked channel (family evidence checks baseReqs).
       { kind: "effect-min", key: 3, value: 30 }, // sedative
-      { kind: "quality-max", key: "tox", value: 30 },
+      // Wellness pays for distance from harm: every tox point below the ceiling and
+      // smoothness point above the floor is margin (F11: within-family formulation
+      // search — a cleaner Lull is a better-PAID Lull, not the same contract).
+      { kind: "quality-max", key: "tox", value: 30, surplus: 0.012 },
       { kind: "quality-min", key: "pur", value: 60 },
-      { kind: "quality-min", key: "smooth", value: 50 },
+      { kind: "quality-min", key: "smooth", value: 50, surplus: 0.008 },
     ],
     variantReqs: [
       { kind: "quality-min", key: "smooth", value: 60 },
@@ -113,6 +128,7 @@ export const CHANNELS: Record<string, ChannelDef> = {
       { kind: "quality-min", key: "stab", value: 45 },
     ],
     risk: { visibility: 10, streetMult: 0.5, identityMult: 1.0, evidenceMult: 1.0 },
+    cutPenalty: 0.10,
     dirtyRepDamage: 20,
     blurb: "quiet, professional, and very attached to their reputation — and to yours",
   },
@@ -120,9 +136,11 @@ export const CHANNELS: Record<string, ChannelDef> = {
     name: "Connoisseur Circle", segment: "Connoisseurs",
     payMult: 1.8, unlockRep: 35, unlockFame: 5, needsFamily: true,
     sizeMin: 25, sizeMax: 60, deadlineMin: 4, deadlineMax: 6, offerEveryDays: 4,
+    // The Circle pays for surplus purity above all — 70 and 95 are different products
+    // to them (F11). cutFlag product is penalized at payout: filler insults them.
     baseReqs: [
-      { kind: "quality-min", key: "pur", value: 70 },
-      { kind: "quality-min", key: "smooth", value: 55 },
+      { kind: "quality-min", key: "pur", value: 70, surplus: 0.015 },
+      { kind: "quality-min", key: "smooth", value: 55, surplus: 0.008 },
       { kind: "quality-max", key: "tox", value: 20 },
     ],
     variantReqs: [
@@ -132,6 +150,7 @@ export const CHANNELS: Record<string, ChannelDef> = {
       { kind: "quality-min", key: "smooth", value: 65 },
     ],
     risk: { visibility: 6, streetMult: 0.2, identityMult: 1.3, evidenceMult: 0.8 },
+    cutPenalty: 0.20,
     dirtyRepDamage: 30,
     blurb: "small orders, absurd prices, zero forgiveness — they know exactly who you are",
   },
@@ -216,7 +235,7 @@ export function rollOrder(def: ChannelDef, trust: number, rng: () => number = Ma
   const deadlineDays = def.deadlineMin +
     Math.floor(rng() * (def.deadlineMax - def.deadlineMin + 1));
   const resolveAt = (tt: number) => (r: ChannelReq): Requirement => ({
-    kind: r.kind, key: r.key,
+    kind: r.kind, key: r.key, surplus: r.surplus,
     value: r.atMaxTrust === undefined ? r.value : Math.round(r.value + (r.atMaxTrust - r.value) * tt),
   });
   const extra = def.variantReqs[Math.floor(rng() * def.variantReqs.length)];
@@ -264,6 +283,34 @@ export function acceptOrder(book: ChannelBook, channelName: string, day: number)
   st.active = { ...st.offer, dueDay: day + st.offer.deadlineDays };
   st.offer = null;
   return st.active;
+}
+
+/**
+ * F11 fix — selective upside: pay scales with surplus on the axes THIS buyer loves.
+ * Meeting the floor gets you paid; exceeding it earns margin; total capped; cut
+ * product is penalized where filler insults the clientele. Legible: the lines are
+ * shown on the order card and in the delivery read.
+ */
+export function orderPayout(product: Product, order: Order, def: ChannelDef): { mult: number; lines: string[] } {
+  let bonus = 0;
+  const lines: string[] = [];
+  for (const r of order.reqs) {
+    if (!r.surplus) continue;
+    const actual = r.kind === "effect-min"
+      ? product.effects[r.key as number]
+      : product.quality[r.key as QualityKey];
+    const over = r.kind === "quality-max" ? r.value - actual : actual - r.value;
+    if (over > 0) {
+      bonus += over * r.surplus;
+      lines.push(`${reqLabel(r)} exceeded by ${over.toFixed(0)} → +${Math.round(over * r.surplus * 100)}%`);
+    }
+  }
+  if (bonus > SURPLUS_CAP) { bonus = SURPLUS_CAP; lines.push(`(surplus capped at +${SURPLUS_CAP * 100}%)`); }
+  if (product.cutFlag && def.cutPenalty > 0) {
+    bonus -= def.cutPenalty;
+    lines.push(`cut product: −${Math.round(def.cutPenalty * 100)}% — filler insults them`);
+  }
+  return { mult: Math.max(0.5, Math.round((1 + bonus) * 100) / 100), lines };
 }
 
 export type FulfillOutcome =
@@ -322,7 +369,8 @@ export function fulfillOrder(
   const pressure = (def.risk.visibility + product.trace * 0.2 + fame) / 400;
   const pAmbush = clamp(pressure * (order.units / 80), 0, 0.2);
   const pWatched = clamp((def.risk.visibility + fame * 2) / 200, 0, 0.35);
-  const pay = Math.round(order.units * order.unitPrice);
+  const payout = orderPayout(product, order, def);
+  const pay = Math.round(order.units * order.unitPrice * payout.mult);
 
   if (rng() < pAmbush) {
     st.trust = clamp(st.trust - TRUST_AMBUSH, 0, 100);
@@ -363,11 +411,11 @@ export function fulfillOrder(
       ? { street: 1 * def.risk.streetMult, evidence: 0, identity: 1 * def.risk.identityMult }
       : { street: 0, evidence: 0, identity: 0 },
     read: settled
-      ? [`${order.units}u delivered for $${pay.toLocaleString()}. They took it — a stranger wouldn't have.`,
+      ? [...payout.lines, `${order.units}u delivered for $${pay.toLocaleString()}. They took it — a stranger wouldn't have.`,
          `Word gets around that the product's slipping. Trust ${st.trust}, and the street heard too.`]
       : watched
         ? [`${order.units}u delivered for $${pay.toLocaleString()}. Someone clocked the handoff — a face got attached to a rumor.`]
-        : [`${order.units}u delivered for $${pay.toLocaleString()}. Clean. This is what a relationship is for.`,
+        : [...payout.lines, `${order.units}u delivered for $${pay.toLocaleString()}. Clean. This is what a relationship is for.`,
            `Trust ${st.trust} — the next order will be bigger.`],
   };
 }

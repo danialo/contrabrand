@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   CHANNELS, SITES, TRUST_FULFILL, TRUST_MISS, acceptOrder, applyDeal, caseTier,
   channelUnlocked, checkSpec, computeProduct, floodPressure, fulfillOrder,
-  newBrandBook, newChannelBook, newHeat, newMarket, recordBrandSale, rollOrder,
+  newBrandBook, newChannelBook, newHeat, newMarket, orderPayout, recordBrandSale, rollOrder, SURPLUS_CAP,
   tickChannels, type Recipe, type Requirement,
 } from "../src/sim";
 
@@ -283,5 +283,40 @@ describe("M3.5: offers vary (the flat-price watch item)", () => {
     expect(a.units !== b.units || a.deadlineDays !== b.deadlineDays ||
       JSON.stringify(a.reqs) !== JSON.stringify(b.reqs)).toBe(true);
     expect(a.reqs.length).toBe(def.baseReqs.length + 1); // identity + one variation
+  });
+});
+
+describe("F11: selective upside — surplus quality is paid, not ignored", () => {
+  it("purity 70 and purity 95 are no longer economically identical to the Circle", () => {
+    const def = CHANNELS["Connoisseur Circle"];
+    const order = rollOrder(def, 0, () => 0.5);
+    const base = computeProduct(HALO, false)!;
+    const floorExact = { ...base, quality: { ...base.quality, pur: 70, smooth: 55 } };
+    const surplus = { ...base, quality: { ...base.quality, pur: 95, smooth: 65 } };
+    const payFloor = orderPayout(floorExact, order, def).mult;
+    const paySurplus = orderPayout(surplus, order, def).mult;
+    expect(paySurplus).toBeGreaterThan(payFloor);
+    expect(paySurplus).toBeGreaterThan(1.2); // surplus quality is real money
+  });
+
+  it("the surplus is capped — premium is a premium, not a money printer", () => {
+    const def = CHANNELS["Connoisseur Circle"];
+    const order = rollOrder(def, 0, () => 0.5);
+    const base = computeProduct(HALO, false)!;
+    const absurd = { ...base, quality: { ...base.quality, pur: 100, smooth: 100 } };
+    expect(orderPayout(absurd, order, def).mult).toBeLessThanOrEqual(1 + SURPLUS_CAP);
+  });
+
+  it("cut product is penalized where filler insults the clientele — and not where it doesn't", () => {
+    const circle = CHANNELS["Connoisseur Circle"];
+    const crew = CHANNELS["Street Crew"];
+    const base = computeProduct(HALO, false)!;
+    const cutted = { ...base, cutFlag: true };
+    const circleOrder = rollOrder(circle, 0, () => 0.5);
+    const crewOrder = rollOrder(crew, 0, () => 0.5);
+    expect(orderPayout(cutted, circleOrder, circle).mult)
+      .toBeLessThan(orderPayout(base, circleOrder, circle).mult);
+    expect(orderPayout(cutted, crewOrder, crew).mult)
+      .toBeCloseTo(orderPayout(base, crewOrder, crew).mult, 5); // the Crew doesn't care
   });
 });
