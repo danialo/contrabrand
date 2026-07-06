@@ -1044,7 +1044,8 @@ var CONTRABRAND = (() => {
     } else {
       const styleMult = opts.size === "Bulk" ? 1 / 3 : opts.size === "Small" ? 4 / 3 : 1;
       const fitMult = opts.fit === void 0 ? 1 : 0.4 + 1.2 * Math.min(1, Math.max(0, opts.fit));
-      const base = Math.min(6, opts.moved * 0.3) * styleMult * fitMult;
+      const prestigeFloor = (opts.fit ?? 0) >= 0.75 ? 2.5 : 0;
+      const base = Math.max(Math.min(6, opts.moved * 0.3), prestigeFloor) * styleMult * fitMult;
       const growth = drift >= DRIFT_SAME ? base * 0.5 : base;
       b.rep[seg] = Math.min(100, (b.rep[seg] ?? 0) + growth);
       if (drift >= DRIFT_SAME) {
@@ -1245,9 +1246,11 @@ var CONTRABRAND = (() => {
     "Connoisseur Circle": {
       name: "Connoisseur Circle",
       segment: "Connoisseurs",
+      // F14: unlock 35/5 -> 26/3 — the apprenticeship must feel like an alternate
+      // OPENING, not a delayed correction. Prestige velocity, not tuition.
       payMult: 1.8,
-      unlockRep: 35,
-      unlockFame: 5,
+      unlockRep: 26,
+      unlockFame: 3,
       needsFamily: true,
       // F12: boutique orders deepened (25-60 -> 30-85) - the Circle must be a business,
       // not a tip jar. Still far below Crew scale: boutique stays boutique.
