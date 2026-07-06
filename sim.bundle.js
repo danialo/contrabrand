@@ -48,6 +48,7 @@ var CONTRABRAND = (() => {
     SITES: () => SITES,
     SLOT_LABELS: () => SLOT_LABELS,
     STARTING_CASH: () => STARTING_CASH,
+    SURPLUS_CAP: () => SURPLUS_CAP,
     TIER_NAMES: () => TIER_NAMES,
     TREND_CAP: () => TREND_CAP,
     TREND_GRACE: () => TREND_GRACE,
@@ -95,6 +96,7 @@ var CONTRABRAND = (() => {
     newHeat: () => newHeat,
     newMarket: () => newMarket,
     noveltyFor: () => noveltyFor,
+    orderPayout: () => orderPayout,
     overCapacity: () => overCapacity,
     previewDeal: () => previewDeal,
     raidCheck: () => raidCheck,
@@ -1138,6 +1140,7 @@ var CONTRABRAND = (() => {
   }
 
   // src/sim/channels.ts
+  var SURPLUS_CAP = 0.5;
   var QLABEL = {
     pot: "potency",
     pur: "purity",
@@ -1176,7 +1179,8 @@ var CONTRABRAND = (() => {
       // tox ≤ 55); a proven name earns slack down to the redline floor (35/75) —
       // never past it. Trust is margin: cheaper product passes the same contract.
       baseReqs: [
-        { kind: "quality-min", key: "pot", value: 50, atMaxTrust: 35 },
+        // risky markets pay for potency: surplus on the axis they actually crave
+        { kind: "quality-min", key: "pot", value: 50, atMaxTrust: 35, surplus: 5e-3 },
         { kind: "quality-max", key: "tox", value: 55, atMaxTrust: 75 }
       ],
       variantReqs: [
@@ -1187,6 +1191,7 @@ var CONTRABRAND = (() => {
         // stimulant
       ],
       risk: { visibility: 26, streetMult: 1.5, identityMult: 1.6, evidenceMult: 2 },
+      cutPenalty: 0,
       dirtyRepDamage: 5,
       blurb: "they move weight fast and ask questions never \u2014 until someone's parked outside"
     },
@@ -1208,9 +1213,12 @@ var CONTRABRAND = (() => {
         // dead content AND a permanently locked channel (family evidence checks baseReqs).
         { kind: "effect-min", key: 3, value: 30 },
         // sedative
-        { kind: "quality-max", key: "tox", value: 30 },
+        // Wellness pays for distance from harm: every tox point below the ceiling and
+        // smoothness point above the floor is margin (F11: within-family formulation
+        // search — a cleaner Lull is a better-PAID Lull, not the same contract).
+        { kind: "quality-max", key: "tox", value: 30, surplus: 0.012 },
         { kind: "quality-min", key: "pur", value: 60 },
-        { kind: "quality-min", key: "smooth", value: 50 }
+        { kind: "quality-min", key: "smooth", value: 50, surplus: 8e-3 }
       ],
       variantReqs: [
         { kind: "quality-min", key: "smooth", value: 60 },
@@ -1219,6 +1227,7 @@ var CONTRABRAND = (() => {
         { kind: "quality-min", key: "stab", value: 45 }
       ],
       risk: { visibility: 10, streetMult: 0.5, identityMult: 1, evidenceMult: 1 },
+      cutPenalty: 0.1,
       dirtyRepDamage: 20,
       blurb: "quiet, professional, and very attached to their reputation \u2014 and to yours"
     },
@@ -1234,9 +1243,11 @@ var CONTRABRAND = (() => {
       deadlineMin: 4,
       deadlineMax: 6,
       offerEveryDays: 4,
+      // The Circle pays for surplus purity above all — 70 and 95 are different products
+      // to them (F11). cutFlag product is penalized at payout: filler insults them.
       baseReqs: [
-        { kind: "quality-min", key: "pur", value: 70 },
-        { kind: "quality-min", key: "smooth", value: 55 },
+        { kind: "quality-min", key: "pur", value: 70, surplus: 0.015 },
+        { kind: "quality-min", key: "smooth", value: 55, surplus: 8e-3 },
         { kind: "quality-max", key: "tox", value: 20 }
       ],
       variantReqs: [
@@ -1248,6 +1259,7 @@ var CONTRABRAND = (() => {
         { kind: "quality-min", key: "smooth", value: 65 }
       ],
       risk: { visibility: 6, streetMult: 0.2, identityMult: 1.3, evidenceMult: 0.8 },
+      cutPenalty: 0.2,
       dirtyRepDamage: 30,
       blurb: "small orders, absurd prices, zero forgiveness \u2014 they know exactly who you are"
     }
@@ -1290,6 +1302,7 @@ var CONTRABRAND = (() => {
     const resolveAt = (tt) => (r) => ({
       kind: r.kind,
       key: r.key,
+      surplus: r.surplus,
       value: r.atMaxTrust === void 0 ? r.value : Math.round(r.value + (r.atMaxTrust - r.value) * tt)
     });
     const extra = def.variantReqs[Math.floor(rng() * def.variantReqs.length)];
@@ -1335,6 +1348,28 @@ var CONTRABRAND = (() => {
     st.offer = null;
     return st.active;
   }
+  function orderPayout(product, order, def) {
+    let bonus = 0;
+    const lines = [];
+    for (const r of order.reqs) {
+      if (!r.surplus) continue;
+      const actual = r.kind === "effect-min" ? product.effects[r.key] : product.quality[r.key];
+      const over = r.kind === "quality-max" ? r.value - actual : actual - r.value;
+      if (over > 0) {
+        bonus += over * r.surplus;
+        lines.push(`${reqLabel(r)} exceeded by ${over.toFixed(0)} \u2192 +${Math.round(over * r.surplus * 100)}%`);
+      }
+    }
+    if (bonus > SURPLUS_CAP) {
+      bonus = SURPLUS_CAP;
+      lines.push(`(surplus capped at +${SURPLUS_CAP * 100}%)`);
+    }
+    if (product.cutFlag && def.cutPenalty > 0) {
+      bonus -= def.cutPenalty;
+      lines.push(`cut product: \u2212${Math.round(def.cutPenalty * 100)}% \u2014 filler insults them`);
+    }
+    return { mult: Math.max(0.5, Math.round((1 + bonus) * 100) / 100), lines };
+  }
   function fulfillOrder(book, channelName, product, brands, brandName, opts = {}) {
     const { fame = 0, rng = Math.random } = opts;
     const def = CHANNELS[channelName];
@@ -1367,7 +1402,8 @@ var CONTRABRAND = (() => {
     const pressure = (def.risk.visibility + product.trace * 0.2 + fame) / 400;
     const pAmbush = clamp5(pressure * (order.units / 80), 0, 0.2);
     const pWatched = clamp5((def.risk.visibility + fame * 2) / 200, 0, 0.35);
-    const pay = Math.round(order.units * order.unitPrice);
+    const payout = orderPayout(product, order, def);
+    const pay = Math.round(order.units * order.unitPrice * payout.mult);
     if (rng() < pAmbush) {
       st.trust = clamp5(st.trust - TRUST_AMBUSH, 0, 100);
       st.active = null;
@@ -1408,9 +1444,11 @@ var CONTRABRAND = (() => {
       repDamage: settleRep,
       heatDelta: watched ? { street: 1 * def.risk.streetMult, evidence: 0, identity: 1 * def.risk.identityMult } : { street: 0, evidence: 0, identity: 0 },
       read: settled ? [
+        ...payout.lines,
         `${order.units}u delivered for $${pay.toLocaleString()}. They took it \u2014 a stranger wouldn't have.`,
         `Word gets around that the product's slipping. Trust ${st.trust}, and the street heard too.`
       ] : watched ? [`${order.units}u delivered for $${pay.toLocaleString()}. Someone clocked the handoff \u2014 a face got attached to a rumor.`] : [
+        ...payout.lines,
         `${order.units}u delivered for $${pay.toLocaleString()}. Clean. This is what a relationship is for.`,
         `Trust ${st.trust} \u2014 the next order will be bigger.`
       ]
@@ -1487,7 +1525,8 @@ var CONTRABRAND = (() => {
     acceptOrder,
     fulfillOrder,
     checkSpec,
-    reqLabel
+    reqLabel,
+    orderPayout
   };
   var NAMES = { generate: generateName, slang: slangLine };
   return __toCommonJS(index_exports);
