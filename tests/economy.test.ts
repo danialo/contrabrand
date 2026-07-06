@@ -80,3 +80,29 @@ describe("F12: the Festival Plug is Neon's lane, not another Spark exit", () => 
     expect(checkSpec(cheap, CHANNELS["Festival Plug"].baseReqs).pass).toBe(false);
   });
 });
+
+describe("F13: every charter starter can OPEN its own channel (no trap lanes)", () => {
+  // The unlock-velocity instrument caught SoftTrip (psy 33) failing the Plug's own
+  // family evidence (psy ≥ 40) — a player on Neon's best recipe could NEVER unlock
+  // Neon's channel. Pinned for every lane: the family's charter starter passes the
+  // channel's base spec, so committed play always reaches its business.
+  const STARTERS: [string, Recipe, string][] = [
+    ["Spark", recipe({ "Spark Base": 60, "Velvet Binder": 40 }, "Standard", 55, 50), "Street Crew"],
+    ["Grave", recipe({ "Grave Salt": 55, "Velvet Binder": 45 }, "Attended", 40, 80), "Wellness Distributor"],
+    ["Velvet", recipe({ "Velvet Binder": 60, "Glass Bloom": 40 }, "Attended", 40, 85), "Connoisseur Circle"],
+    ["Glass", recipe({ "Velvet Binder": 50, "Glass Bloom": 50 }, "Attended", 40, 85), "Connoisseur Circle"],
+    ["Neon", recipe({ "Neon Spores": 60, "Velvet Binder": 40 }, "Attended", 40, 85), "Festival Plug"],
+  ];
+  for (const [fam, r, ch] of STARTERS) {
+    it(`${fam}'s starter passes the ${ch} family evidence`, () => {
+      expect(checkSpec(computeProduct(r, false)!, CHANNELS[ch].baseReqs).pass).toBe(true);
+    });
+  }
+
+  it("Spark can never open the premium channels — its day-5 unlock is only the Crew", () => {
+    const spark = computeProduct(recipe({ "Spark Base": 60, "Velvet Binder": 40 }, "Standard", 55, 50), false)!;
+    for (const ch of ["Wellness Distributor", "Connoisseur Circle", "Festival Plug"]) {
+      expect(checkSpec(spark, CHANNELS[ch].baseReqs).pass, ch).toBe(false);
+    }
+  });
+});

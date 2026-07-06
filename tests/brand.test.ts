@@ -197,3 +197,24 @@ describe("THE CENTRAL ENGINE: consistency builds the brand AND the case", () => 
     expect(heat.evidence).toBeGreaterThan(heat2.evidence); // consistency is what convicts
   });
 });
+
+describe("F13: progress credit — the niche rewards the product made FOR it", () => {
+  const ALL_ING = ["Spark Base", "Velvet Binder", "Glass Bloom", "Grave Salt", "Neon Spores", "Chalk Dust"];
+  const mk = (): Recipe => {
+    const amounts: Record<string, number> = {};
+    for (const i of ALL_ING) amounts[i] = 0;
+    amounts["Neon Spores"] = 60; amounts["Velvet Binder"] = 40;
+    return { amounts, mode: "Attended", intensity: 40, cleanliness: 85, cutRatio: 0 };
+  };
+  it("a dead-on product builds segment rep ~3× faster than an incidental one", () => {
+    const onProfile = newBrandBook(), incidental = newBrandBook(), legacy = newBrandBook();
+    const r = mk();
+    recordBrandSale(onProfile, "Trip", "Psychonauts", { recipe: r, size: "Normal", moved: 20, fit: 1.0 });
+    recordBrandSale(incidental, "Trip", "Psychonauts", { recipe: r, size: "Normal", moved: 20, fit: 0.15 });
+    recordBrandSale(legacy, "Trip", "Psychonauts", { recipe: r, size: "Normal", moved: 20 });
+    const on = brandRep(onProfile, "Trip", "Psychonauts");
+    const inc = brandRep(incidental, "Trip", "Psychonauts");
+    expect(on).toBeGreaterThan(inc * 2.5);
+    expect(brandRep(legacy, "Trip", "Psychonauts")).toBeCloseTo(6, 5); // omitted fit = legacy neutral
+  });
+});

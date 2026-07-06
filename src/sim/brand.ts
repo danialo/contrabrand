@@ -115,7 +115,11 @@ export function recordBrandSale(
   book: BrandBook,
   name: string,
   seg: string,
-  opts: { recipe: Recipe; size: string; moved: number },
+  opts: { recipe: Recipe; size: string; moved: number;
+    /** F13 progress credit: how much this segment WANTED the product (effect fit,
+     *  0..1). On-profile product builds the relationship up to ~1.6× faster;
+     *  incidental cross-sales build it slower. Omitted = legacy neutral. */
+    fit?: number },
 ): string[] {
   if (opts.moved <= 0) return [];
   const events: string[] = [];
@@ -139,7 +143,10 @@ export function recordBrandSale(
     // count — splitting a batch into micro-sales earns the same rep as honest sales.
     // Cap at 20u/sale worth; style mirrors deal size (retail builds mystique, bulk doesn't).
     const styleMult = opts.size === "Bulk" ? 1 / 3 : opts.size === "Small" ? 4 / 3 : 1;
-    const base = Math.min(6, opts.moved * 0.3) * styleMult;
+    // F13: progress credit — the niche rewards the product made FOR it. A Spark
+    // incidental in Psychonaut territory crawls; a dead-on trip builds the name fast.
+    const fitMult = opts.fit === undefined ? 1 : 0.4 + 1.2 * Math.min(1, Math.max(0, opts.fit));
+    const base = Math.min(6, opts.moved * 0.3) * styleMult * fitMult;
     const growth = drift >= DRIFT_SAME ? base * 0.5 : base; // variants build equity slower
     b.rep[seg] = Math.min(100, (b.rep[seg] ?? 0) + growth);
     if (drift >= DRIFT_SAME) {

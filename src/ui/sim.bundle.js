@@ -1043,7 +1043,8 @@ var CONTRABRAND = (() => {
       if (before > 10) events.push(`Buyers noticed "${name}" isn't the same stuff. Word spreads \u2014 rep took a hit.`);
     } else {
       const styleMult = opts.size === "Bulk" ? 1 / 3 : opts.size === "Small" ? 4 / 3 : 1;
-      const base = Math.min(6, opts.moved * 0.3) * styleMult;
+      const fitMult = opts.fit === void 0 ? 1 : 0.4 + 1.2 * Math.min(1, Math.max(0, opts.fit));
+      const base = Math.min(6, opts.moved * 0.3) * styleMult * fitMult;
       const growth = drift >= DRIFT_SAME ? base * 0.5 : base;
       b.rep[seg] = Math.min(100, (b.rep[seg] ?? 0) + growth);
       if (drift >= DRIFT_SAME) {
@@ -1292,7 +1293,10 @@ var CONTRABRAND = (() => {
       deadlineMax: 6,
       offerEveryDays: 4,
       baseReqs: [
-        { kind: "effect-min", key: 2, value: 40 },
+        // psy ≥ 32, not 40 (F13): the family-evidence check runs against baseReqs, and
+        // SoftTrip — Neon's best-EV recipe — sits at psy 33. A charter recipe that can't
+        // open its own channel is a trap. The deep-end identity lives in the ≥48 variant.
+        { kind: "effect-min", key: 2, value: 32 },
         // psychedelic — the whole point
         { kind: "quality-max", key: "tox", value: 25, surplus: 0.012 },
         // bad trips end plugs
