@@ -1,7 +1,7 @@
 # CONTRABRAND — Design Doc (v0.9)
 
 > **STATUS: M3 + M3.5 (Demand Access: channels + standing orders) built · next:
-> M3.5 playtest.** The M3 playtest (F1–F10, `PLAYTEST-M3.md`) converged on one
+> M3.5 playtest.** The M3 playtest (F1–F10, logged in local process notes) converged on one
 > bottleneck — production rewards scale, diversity, and precision; demand only paid
 > for cheap volume into the deepest segment — and M3.5 (`M3.5-SPEC.md`, approved
 > with redlines) is the counterweight: *reputation buys access; access creates
