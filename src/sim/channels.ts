@@ -140,7 +140,9 @@ export const CHANNELS: Record<string, ChannelDef> = {
   },
   "Connoisseur Circle": {
     name: "Connoisseur Circle", segment: "Connoisseurs",
-    payMult: 1.8, unlockRep: 35, unlockFame: 5, needsFamily: true,
+    // F14: unlock 35/5 -> 26/3 — the apprenticeship must feel like an alternate
+    // OPENING, not a delayed correction. Prestige velocity, not tuition.
+    payMult: 1.8, unlockRep: 26, unlockFame: 3, needsFamily: true,
     // F12: boutique orders deepened (25-60 -> 30-85) - the Circle must be a business,
     // not a tip jar. Still far below Crew scale: boutique stays boutique.
     sizeMin: 30, sizeMax: 85, deadlineMin: 4, deadlineMax: 6, offerEveryDays: 4,

@@ -218,3 +218,23 @@ describe("F13: progress credit — the niche rewards the product made FOR it", (
     expect(brandRep(legacy, "Trip", "Psychonauts")).toBeCloseTo(6, 5); // omitted fit = legacy neutral
   });
 });
+
+describe("F14: the prestige floor — premium crowds pay in reputation, not kilos", () => {
+  const ALL_ING2 = ["Spark Base", "Velvet Binder", "Glass Bloom", "Grave Salt", "Neon Spores", "Chalk Dust"];
+  const tinyHalo = (): Recipe => {
+    const amounts: Record<string, number> = {};
+    for (const i of ALL_ING2) amounts[i] = 0;
+    amounts["Velvet Binder"] = 50; amounts["Glass Bloom"] = 50;
+    return { amounts, mode: "Attended", intensity: 40, cleanliness: 85, cutRatio: 0 };
+  };
+  it("an on-profile 5u sale builds real rep; volume-fairness no longer starves prestige lanes", () => {
+    const book = newBrandBook();
+    recordBrandSale(book, "Halo", "Connoisseurs", { recipe: tinyHalo(), size: "Normal", moved: 5, fit: 0.9 });
+    expect(brandRep(book, "Halo", "Connoisseurs")).toBeGreaterThan(3); // was 1.5 pre-floor
+  });
+  it("the floor is fit-gated: an off-profile 5u sale still crawls", () => {
+    const book = newBrandBook();
+    recordBrandSale(book, "Halo", "Connoisseurs", { recipe: tinyHalo(), size: "Normal", moved: 5, fit: 0.3 });
+    expect(brandRep(book, "Halo", "Connoisseurs")).toBeLessThan(1.6);
+  });
+});

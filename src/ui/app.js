@@ -899,6 +899,8 @@
 
     if (res.moved > 0) {
       SIM.recordSale(state.market, segName, res.moved, product.effects); // floods THIS profile
+      const repBefore = SIM.brandRep(state.brands, brand, segName);
+      const fameBefore = brandFame(brand);
       const brandEvents = SIM.recordBrandSale(state.brands, brand, segName, {
         recipe: currentRecipe(),
         size: state.deal.size,
@@ -906,6 +908,23 @@
         fit: evalResult.effectFit, // F13 progress credit — wanted product builds the name faster
       });
       res.read.push(...brandEvents);
+      // F14: prestige velocity is the premium lane's PAY — show it like money.
+      const repGain = SIM.brandRep(state.brands, brand, segName) - repBefore;
+      const fameNow = brandFame(brand);
+      if (repGain > 0.05) {
+        let prestige = `&#128200; +${repGain.toFixed(1)} ${segName} rep` +
+          (fameNow > fameBefore ? ` · fame ${fameNow}` : "");
+        const chDef = CHANNEL_BY_SEG[segName];
+        if (chDef) {
+          const st = state.channels[chDef.name];
+          const un = SIM.channelUnlocked(chDef, state.brands);
+          if (!un.unlocked && !st.offer && !st.active) {
+            const pct = Math.round(Math.min(1, un.repNow / chDef.unlockRep) * 100);
+            prestige += ` · <b>${chDef.name} ${pct}% unlocked</b> ($${Math.round(chDef.payMult * 26)}/u)`;
+          }
+        }
+        res.read.push(prestige);
+      }
     }
 
     // deals cost time (M2.5a): every handoff — clean or blown — burns part of the day

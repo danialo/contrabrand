@@ -146,7 +146,11 @@ export function recordBrandSale(
     // F13: progress credit — the niche rewards the product made FOR it. A Spark
     // incidental in Psychonaut territory crawls; a dead-on trip builds the name fast.
     const fitMult = opts.fit === undefined ? 1 : 0.4 + 1.2 * Math.min(1, Math.max(0, opts.fit));
-    const base = Math.min(6, opts.moved * 0.3) * styleMult * fitMult;
+    // F14: the prestige floor — an ON-PROFILE sale builds the name even when the
+    // segment buys tiny volumes (premium crowds buy 5u, not 50). Prestige is
+    // per-impression, not per-kilo; the deal clock (3/day) bounds any farming.
+    const prestigeFloor = (opts.fit ?? 0) >= 0.75 ? 2.5 : 0;
+    const base = Math.max(Math.min(6, opts.moved * 0.3), prestigeFloor) * styleMult * fitMult;
     const growth = drift >= DRIFT_SAME ? base * 0.5 : base; // variants build equity slower
     b.rep[seg] = Math.min(100, (b.rep[seg] ?? 0) + growth);
     if (drift >= DRIFT_SAME) {
