@@ -22,7 +22,7 @@
 > sim explain itself (case-file panel, price/exposure factor breakdowns, identity
 > attribution, market memory) and resolved **S5**: tier-4 threshold 80→70 — the raid is
 > reachable when hunted (harness reaches it day 22); the §4.7.5 warrant clock stays
-> banked until a playtest reads the raid as random. See `PLAYTEST-M2.md` for before/after.
+> banked until a playtest reads the raid as random. (Playtest logs are kept as local process notes, outside the repo.)
 > **S6 resolved** (first external playtest, the pure-chalk career): effect_fit now gates
 > on the recipe's deterministic effect magnitude (`EFFECT_REF`, §2.4) — filler + lucky
 > noise can no longer read as product-market fit. S5's raid verdict came back "natural":
